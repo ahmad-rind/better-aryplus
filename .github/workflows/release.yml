@@ -16,9 +16,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Package extension ZIP
+      - name: Resolve version & package extension ZIP
         run: |
-          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            VERSION=$(jq -r '.version' manifest.json)
+            TAG="v${VERSION}"
+          fi
           ZIP_NAME="ary-plus-control-center-${TAG}.zip"
           zip -r "$ZIP_NAME" \
             manifest.json \
@@ -32,12 +37,18 @@ jobs:
             content.css \
             rules_*.json \
             icons/
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "ZIP_NAME=$ZIP_NAME" >> "$GITHUB_ENV"
 
-      - name: Create GitHub Release
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" "$ZIP_NAME" \
-            --title "ARY Plus Control Center ${GITHUB_REF_NAME}" \
-            --generate-notes
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP_NAME" --clobber
+          else
+            gh release create "$TAG" "$ZIP_NAME" \
+              --target "$GITHUB_SHA" \
+              --title "$TAG" \
+              --generate-notes
+          fi
