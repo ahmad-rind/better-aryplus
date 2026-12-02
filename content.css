@@ -1,0 +1,586 @@
+html.ary-no-anim *,
+html.ary-no-anim *::before,
+html.ary-no-anim *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+html.ary-hide-overlays .ary-notice-overlay,
+html.ary-hide-overlays .ary-notice-card {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+video.main-video {
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+#gpt-slot-1,
+#gpt-slot-2,
+#gpt-slot-3,
+.detail-page-ad-container,
+.rmp-ad-container,
+[class*="rmp-ad-"],
+[id*="rmp-ad-"],
+.ad-container,
+iframe[src*="doubleclick"],
+iframe[src*="googlesyndication"],
+iframe[src*="adtrafficquality"],
+iframe[src*="ampproject"],
+iframe[src*="criteo"],
+iframe[src*="recaptcha/api2/aframe"],
+iframe[name^="google_ads"],
+iframe[title="Advertisement"],
+iframe[aria-label="Advertisement"],
+ins.adsbygoogle,
+.adsbygoogle,
+div[id^="google_ads_"],
+div[id^="div-gpt-ad"],
+[id*="gpt-ad"],
+[class*="gpt-ad"],
+.rmp-ad-ui {
+  display: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+}
+
+html.ary-allow-ads #gpt-slot-1,
+html.ary-allow-ads #gpt-slot-2,
+html.ary-allow-ads #gpt-slot-3,
+html.ary-allow-ads .detail-page-ad-container,
+html.ary-allow-ads .rmp-ad-container,
+html.ary-allow-ads [class*="rmp-ad-"],
+html.ary-allow-ads [id*="rmp-ad-"],
+html.ary-allow-ads .ad-container,
+html.ary-allow-ads iframe[src*="doubleclick"],
+html.ary-allow-ads iframe[src*="googlesyndication"],
+html.ary-allow-ads iframe[name^="google_ads"],
+html.ary-allow-ads iframe[title="Advertisement"],
+html.ary-allow-ads iframe[aria-label="Advertisement"],
+html.ary-allow-ads ins.adsbygoogle,
+html.ary-allow-ads .adsbygoogle,
+html.ary-allow-ads div[id^="google_ads_"],
+html.ary-allow-ads div[id^="div-gpt-ad"],
+html.ary-allow-ads [id*="gpt-ad"],
+html.ary-allow-ads [class*="gpt-ad"],
+html.ary-allow-ads .rmp-ad-ui,
+html.ary-allow-ads .ary-notice-overlay,
+html.ary-allow-ads .ary-notice-card {
+  display: revert !important;
+  height: revert !important;
+  min-height: revert !important;
+  margin: revert !important;
+  padding: revert !important;
+  overflow: revert !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+/* Section hiding (selectors from the v6 reference implementation) */
+html.ary-hide-rows .main-sections[data-ary-rail="row"],
+html.ary-hide-rows [data-section="category-row"],
+html.ary-hide-rows .category-row,
+html.ary-hide-rows .content-row {
+  display: none !important;
+}
+
+html.ary-hide-trending .main-sections[data-ary-rail="trending"],
+html.ary-hide-trending [data-section="trending"],
+html.ary-hide-trending .trending-row,
+html.ary-hide-trending .popular-row {
+  display: none !important;
+}
+
+html.ary-hide-footer footer,
+html.ary-hide-footer .site-footer,
+html.ary-hide-footer .footer-default,
+html.ary-hide-footer .footer-container {
+  display: none !important;
+}
+
+html.ary-hide-cookie [class*="cookie-consent"],
+html.ary-hide-cookie [class*="cookie-banner"],
+html.ary-hide-cookie [id*="cookie"],
+/* Google Funding Choices consent dialog (real classes on aryplus.tv) */
+html.ary-hide-cookie .fc-consent-root,
+html.ary-hide-cookie .fc-dialog-overlay,
+html.ary-hide-cookie .fc-dialog-container {
+  display: none !important;
+}
+
+/* Hide empty heading placeholders, empty carousels, and push/notification prompts */
+html.ary-clean-empty main h1:empty,
+html.ary-clean-empty main h2:empty,
+html.ary-clean-empty main h3:empty,
+html.ary-clean-empty main h4:empty,
+html.ary-clean-empty main h5:empty,
+html.ary-clean-empty main h6:empty,
+html.ary-clean-empty .main-sections:has(h5:empty):not(:has(.main-card)),
+html.ary-clean-empty [class*="push-notification"],
+html.ary-clean-empty [id*="push-notification"] {
+  display: none !important;
+}
+
+/* Collapse homepage ad wrapper & watch-page ad timeline/sidebar clutter */
+html.ary-block-ads .mtb-8:has([id*="gpt-"], [id*="google_ads"], iframe[src*="doubleclick"], iframe[src*="googlesyndication"]) {
+  display: none !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html.ary-block-ads .ad-cue-markers,
+html.ary-hide-overlays .autoplay-unmute-pill {
+  display: none !important;
+}
+html.ary-block-ads.ary-on-video .fix-title.col-lg-3:not(:has(img, video, a, button)) {
+  display: none !important;
+}
+html.ary-block-ads.ary-on-video .row:has(> .fix-title.col-lg-3:not(:has(img, video, a, button))) > .col-lg-9 {
+  flex: 0 0 100% !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* Fast system fonts fallback when Google Fonts are blocked */
+html.ary-fast-fonts body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
+}
+
+/* Theater mode on /video/ pages */
+.ary-theater-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: rgba(255, 255, 255, 0.9) !important;
+  transition: color 0.15s ease, transform 0.15s ease !important;
+}
+.ary-theater-btn:hover {
+  color: #ffffff !important;
+  transform: scale(1.06);
+}
+html.ary-theater .ary-theater-btn {
+  color: #6BFE12 !important;
+}
+.netflix-player.ad-playing .ary-theater-btn {
+  display: none !important;
+}
+html.ary-theater.ary-on-video header,
+html.ary-theater.ary-on-video .site-header {
+  opacity: 0.25;
+  transition: opacity 0.2s ease;
+}
+html.ary-theater.ary-on-video header:hover,
+html.ary-theater.ary-on-video .site-header:hover {
+  opacity: 1;
+}
+html.ary-theater.ary-on-video .fix-title.col-lg-3 {
+  display: none !important;
+}
+html.ary-theater.ary-on-video .section-padding .container,
+html.ary-theater.ary-on-video .col-lg-9,
+html.ary-theater.ary-on-video .player,
+html.ary-theater.ary-on-video .single-video,
+html.ary-theater.ary-on-video .shaka-player-container,
+html.ary-theater.ary-on-video .netflix-player,
+html.ary-theater.ary-on-video .rmp-container,
+html.ary-theater.ary-on-video .video-player-container,
+html.ary-theater.ary-on-video [class*="player-wrapper"] {
+  width: 100% !important;
+  max-width: 100vw !important;
+  flex: 0 0 100% !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+html.ary-theater.ary-on-video .netflix-player,
+html.ary-theater.ary-on-video .shaka-player-container,
+html.ary-theater.ary-on-video video.main-video {
+  max-height: 88vh !important;
+}
+
+/* Skip off-screen homepage section layout/paint until scrolled near (unless fastThumbnails is on) */
+html:not(.ary-on-video):not(.ary-fast-thumbs) .main-sections {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+
+/* Watch-page player polish & balanced spacing below navbar */
+html.ary-on-video .section-padding.mx-2.mt-3 {
+  padding-top: 34px !important;
+  padding-bottom: 28px !important;
+  margin-top: 0 !important;
+}
+html.ary-on-video:not(.ary-theater) .shaka-player-container,
+html.ary-on-video:not(.ary-theater) .netflix-player:not(:fullscreen) {
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55) !important;
+}
+html.ary-on-video:not(.ary-theater) .shaka-player-container {
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Right-side single-column scrollable episode tiles next to the player */
+@media (min-width: 992px) {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .section-padding.mx-2.mt-3 {
+    padding-left: clamp(20px, 2.5vw, 44px) !important;
+    padding-right: clamp(20px, 2.5vw, 44px) !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .section-padding > .container:has(.detail-page-navigation-container) {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 21vw, 340px) !important;
+    column-gap: 18px !important;
+    row-gap: 0 !important;
+    align-items: start !important;
+    width: 100% !important;
+    max-width: min(calc((100vh - 165px) * 16 / 9 + 380px), 100%) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .section-padding > .container:has(.detail-page-navigation-container) > .row {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    display: block !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .section-padding > .container:has(.detail-page-navigation-container) > .row > .fix-title.col-lg-3 {
+    display: none !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .section-padding > .container:has(.detail-page-navigation-container) > .row > .col-lg-9 {
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    margin-top: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .col-lg-9 > div:not(.player):not(:has(img, video, a, button, h1, h2, h3, h4, h5, p)) {
+    display: none !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .player,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .single-video,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .shaka-player-container,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .netflix-player {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .section-padding > .container > div:has(.detail-page-navigation-container) {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .section-padding > .container > div:last-child:not(:has(.detail-page-navigation-container, .player)) {
+    grid-column: 1 / -1 !important;
+    height: 8px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container > .row,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container .row.align-items-center.my-4,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container [class*="col-"],
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container .tab-block {
+    margin: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container .tab-bottom-bordered {
+    display: flex !important;
+    flex-direction: column !important;
+    height: var(--ary-player-h, 560px) !important;
+    max-height: var(--ary-player-h, 560px) !important;
+    overflow: hidden !important;
+    background: #0d0d10 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 12px !important;
+    padding: 10px 8px 10px 10px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container .nav-tabs.nav-pills {
+    flex: 0 0 auto !important;
+    margin-bottom: 8px !important;
+    padding-bottom: 6px !important;
+    gap: 6px !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    overflow-x: hidden !important;
+    flex-wrap: nowrap !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container .nav-tabs .nav-link {
+    font-size: 13px !important;
+    padding: 5px 10px !important;
+    white-space: nowrap !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container .tab-content {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-right: 5px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container .tab-content::-webkit-scrollbar {
+    width: 5px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container .tab-content::-webkit-scrollbar-button {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container .tab-content::-webkit-scrollbar-track {
+    background: transparent !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container .tab-content::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.22) !important;
+    border-radius: 999px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .detail-page-navigation-container .tab-content::-webkit-scrollbar-thumb:hover {
+    background: #6BFE12 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container > .d-flex.justify-content-end.mb-3 {
+    margin-bottom: 8px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container > .row {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+    margin: 0 !important;
+    --bs-gutter-x: 0 !important;
+    --bs-gutter-y: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) #left-tabs-example-tabpane-related .row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    margin: 0 !important;
+    --bs-gutter-x: 0 !important;
+    --bs-gutter-y: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container > .row > .col,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) #left-tabs-example-tabpane-related .row > [class*="col"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: none !important;
+    padding: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-image-container {
+    aspect-ratio: 16 / 9 !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+    background: #141418 !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-image {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    transition: transform 0.2s ease !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-gradient-blur-overlay {
+    height: 62% !important;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.5) 55%, transparent 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    mask-image: none !important;
+    -webkit-mask-image: none !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-card-new:hover .episode-image-container {
+    border-color: rgba(107, 254, 18, 0.55) !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-card-new:hover .episode-image {
+    transform: scale(1.03) !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-number-container {
+    bottom: 36px !important;
+    left: 10px !important;
+    margin-left: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-number-text-bottom {
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    line-height: 1.2 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-bottom-left-container {
+    bottom: 10px !important;
+    left: 10px !important;
+    margin-left: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-icon-wrapper {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-duration-text-bottom {
+    font-size: 12px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-card-new.ary-current-ep .episode-image-container {
+    border: 2px solid #6BFE12 !important;
+    box-shadow: 0 0 12px rgba(107, 254, 18, 0.25) !important;
+  }
+}
+
+/* In-player download button & minimal quality popover */
+.ary-dl-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.ary-download-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: rgba(255, 255, 255, 0.9) !important;
+  transition: color 0.15s ease, transform 0.15s ease !important;
+}
+.ary-download-btn:hover,
+.ary-download-btn.active {
+  color: #a3e635 !important;
+  transform: scale(1.06);
+}
+.netflix-player.ad-playing .ary-dl-wrap,
+.netflix-player.ad-playing .ary-download-btn {
+  display: none !important;
+}
+.ary-dl-popover {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  right: 0;
+  width: 224px;
+  background: rgba(16, 16, 20, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65);
+  z-index: 60;
+  color: #f4f4f5;
+  font-family: Poppins, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 12.5px;
+}
+.ary-dl-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-weight: 700;
+  font-size: 12.5px;
+  color: #f4f4f5;
+}
+.ary-dl-pop-rescan {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  color: #d4d4d8;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.ary-dl-pop-rescan:hover {
+  border-color: #a3e635;
+  color: #a3e635;
+}
+.ary-dl-pop-status {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  color: #a1a1aa;
+}
+.ary-dl-pop-status.err {
+  color: #ff7b7b;
+}
+.ary-dl-pop-prog {
+  margin-bottom: 8px;
+}
+.ary-dl-pop-bar {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.ary-dl-pop-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #a3e635;
+  transition: width 0.2s;
+}
+.ary-dl-pop-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+}
+.ary-dl-pop-meta {
+  font-size: 11px;
+  color: #e4e4e7;
+  font-variant-numeric: tabular-nums;
+}
+.ary-dl-pop-cancel {
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  border-radius: 6px;
+  color: #fca5a5;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+.ary-dl-pop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.ary-dl-pop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.ary-dl-pop-row:last-child {
+  border-bottom: 0;
+}
+.ary-dl-pop-q {
+  font-weight: 600;
+  font-size: 12.5px;
+  color: #f4f4f5;
+}
+.ary-dl-pop-btn {
+  background: #a3e635;
+  color: #111;
+  border: 0;
+  border-radius: 7px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ary-dl-pop-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

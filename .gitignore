@@ -1,0 +1,21 @@
+# Packaged extension & signing keys (keep private / upload only to GitHub Releases)
+*.zip
+*.crx
+*.pem
+
+# Chrome internal metadata (auto-generated when loading unpacked)
+_metadata/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.bak
+*.tmp
+*.log
+
+# Node / local tooling (if added later)
+node_modules/

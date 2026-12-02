@@ -1,0 +1,70 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "requestDomains": [
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "googletagservices.com",
+        "fundingchoicesmessages.google.com",
+        "imasdk.googleapis.com",
+        "flashtalking.com",
+        "adnxs.com",
+        "amazon-adsystem.com",
+        "taboola.com",
+        "outbrain.com",
+        "criteo.com",
+        "criteo.net",
+        "pubmatic.com",
+        "rubiconproject.com",
+        "smartadserver.com",
+        "adsrvr.org",
+        "moatads.com",
+        "scorecardresearch.com",
+        "adservice.google.com",
+        "2mdn.net",
+        "adtrafficquality.google",
+        "cdn.ampproject.org",
+        "id5-sync.com",
+        "crwdcntrl.net",
+        "pubcid.org",
+        "aryplusvmap-vpammanager.wxj6pg.easypanel.host"
+      ],
+      "initiatorDomains": ["aryplus.tv"],
+      "resourceTypes": ["script", "image", "sub_frame", "ping", "media", "stylesheet", "object", "xmlhttprequest", "other", "font"]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||google.com/recaptcha/api2/aframe",
+      "initiatorDomains": ["aryplus.tv"],
+      "resourceTypes": ["sub_frame", "script", "xmlhttprequest", "other"]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||google.com/ads/measurement/",
+      "initiatorDomains": ["aryplus.tv"],
+      "resourceTypes": ["image", "ping", "xmlhttprequest", "script", "sub_frame", "other"]
+    }
+  },
+  {
+    "id": 4,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||google.com.pk/ads/ga-audiences",
+      "initiatorDomains": ["aryplus.tv"],
+      "resourceTypes": ["image", "ping", "xmlhttprequest", "script", "other"]
+    }
+  }
+]

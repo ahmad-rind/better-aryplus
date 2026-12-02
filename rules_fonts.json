@@ -1,0 +1,15 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "initiatorDomains": ["aryplus.tv"],
+      "requestDomains": [
+        "fonts.googleapis.com",
+        "fonts.gstatic.com"
+      ],
+      "resourceTypes": ["stylesheet", "font", "other"]
+    }
+  }
+]

@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "ARY Plus Control Center",
+  "version": "1.0.0",
+  "description": "Enhance aryplus.tv with ad, tracker, and telemetry blocking, cleaner layout, player controls, and non-DRM MP4 saving.",
+  "minimum_chrome_version": "111",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "ARY Control Center",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "permissions": ["storage", "declarativeNetRequest"],
+  "host_permissions": [
+    "https://aryplus.tv/*",
+    "https://*.aryplus.tv/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://aryplus.tv/*", "https://*.aryplus.tv/*"],
+      "js": ["mux.min.js", "injected.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://aryplus.tv/*", "https://*.aryplus.tv/*"],
+      "js": ["bridge.js"],
+      "css": ["content.css"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "ads", "enabled": true, "path": "rules_ads.json" },
+      { "id": "trackers", "enabled": true, "path": "rules_trackers.json" },
+      { "id": "telemetry", "enabled": true, "path": "rules_telemetry.json" },
+      { "id": "fonts", "enabled": false, "path": "rules_fonts.json" }
+    ]
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+A" },
+      "description": "Open ARY Control Center"
+    }
+  }
+}

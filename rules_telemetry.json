@@ -1,0 +1,29 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "initiatorDomains": ["aryplus.tv"],
+      "requestDomains": [
+        "statcounter.com",
+        "sentry.io",
+        "logrocket.com",
+        "cloudflareinsights.com",
+        "push.aryservices.com.pk",
+        "analytics.aryplus.tv"
+      ],
+      "resourceTypes": ["script", "image", "xmlhttprequest", "ping", "sub_frame", "other", "media", "stylesheet"]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||gstatic.com/cv/js/sender/",
+      "initiatorDomains": ["aryplus.tv"],
+      "resourceTypes": ["script", "xmlhttprequest", "other"]
+    }
+  }
+]

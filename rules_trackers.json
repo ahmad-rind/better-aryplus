@@ -1,0 +1,50 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "requestDomains": [
+        "google-analytics.com",
+        "googletagmanager.com",
+        "analytics.google.com",
+        "mixpanel.com",
+        "segment.io",
+        "segment.com",
+        "amplitude.com",
+        "hotjar.com",
+        "hotjar.io",
+        "fullstory.com",
+        "bat.bing.com",
+        "connect.facebook.net",
+        "analytics.tiktok.com",
+        "snap.licdn.com",
+        "px.ads.linkedin.com",
+        "ct.pinterest.com",
+        "firebase.googleapis.com"
+      ],
+      "initiatorDomains": ["aryplus.tv"],
+      "resourceTypes": ["script", "image", "xmlhttprequest", "ping", "sub_frame", "other", "media", "stylesheet"]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||gstatic.com/firebasejs/",
+      "initiatorDomains": ["aryplus.tv"],
+      "resourceTypes": ["script", "xmlhttprequest", "other"]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||be.aryplus.tv/api/v2/loyalty/public/tracking-config",
+      "initiatorDomains": ["aryplus.tv"],
+      "resourceTypes": ["xmlhttprequest", "ping", "other"]
+    }
+  }
+]
