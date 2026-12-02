@@ -8,11 +8,11 @@ A lightweight, open-source Chrome & Edge (Manifest V3) extension that improves t
 
 | Watch Page & Side Episodes | Theater Mode |
 | :---: | :---: |
-| ![Watch Page](img/image1.jpg) | ![Theater Mode](img/image2.jpg) |
+| ![Watch Page](img/image1.png) | ![Theater Mode](img/image2.png) |
 
 <p align="center">
   <strong>In-Player Downloader</strong><br><br>
-  <img src="img/image3.jpg" alt="In-Player Downloader" width="85%">
+  <img src="img/image3.png" alt="In-Player Downloader" width="85%">
 </p>
 
 <p align="center">
