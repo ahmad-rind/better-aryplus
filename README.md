@@ -4,6 +4,24 @@ A lightweight, open-source Chrome & Edge (Manifest V3) extension that improves t
 
 ---
 
+## Screenshots
+
+| Watch Page & Side Episodes | Theater Mode |
+| :---: | :---: |
+| ![Watch Page](img/image1.jpg) | ![Theater Mode](img/image2.jpg) |
+
+<p align="center">
+  <strong>In-Player Downloader</strong><br><br>
+  <img src="img/image3.jpg" alt="In-Player Downloader" width="85%">
+</p>
+
+<p align="center">
+  <strong>Extension Control Menu</strong><br><br>
+  <img src="img/image4.png" alt="Extension Control Menu" width="340">
+</p>
+
+---
+
 ## Features
 
 - **Ad, Tracker & Telemetry Blocking:** Blocks ad networks, tracking scripts, and ad overlays without causing "disable ad-blocker" errors.
