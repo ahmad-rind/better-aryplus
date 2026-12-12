@@ -17,6 +17,7 @@ const DEFAULTS = {
   disableAnimations: false,
   theaterMode: false,
   sideEpisodes: true,
+  textEpisodes: true,
   rememberPlayer: true,
   keepDownloader: true,
   showDebugLogs: false,
@@ -44,14 +45,26 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // Settings only flow one way (extension -> page): the page cannot
 // write protection settings. Only UI theaterMode sync is accepted.
 window.addEventListener("message", (e) => {
-  if (e.source !== window || !e.data || e.data.source !== MSG || e.data.type !== "theater-sync") return;
-  const val = !!e.data.theaterMode;
-  chrome.storage.local.get("settings", (r) => {
-    const S = merged(r.settings);
-    if (S.theaterMode === val) return;
-    S.theaterMode = val;
-    chrome.storage.local.set({ settings: S });
-  });
+  if (e.source !== window || !e.data || e.data.source !== MSG) return;
+  if (e.data.type === "theater-sync") {
+    const val = !!e.data.theaterMode;
+    chrome.storage.local.get("settings", (r) => {
+      const S = merged(r.settings);
+      if (S.theaterMode === val) return;
+      S.theaterMode = val;
+      chrome.storage.local.set({ settings: S });
+    });
+    return;
+  }
+  if (e.data.type === "dl-bg-start" || e.data.type === "dl-bg-cancel" || e.data.type === "dl-bg-state") {
+    const id = e.data.id;
+    chrome.runtime.sendMessage(e.data, (resp) => {
+      const payload = chrome.runtime.lastError
+        ? { error: chrome.runtime.lastError.message || "Background unavailable." }
+        : (resp || null);
+      try { window.postMessage({ source: MSG, type: "dl-bg-reply", id, payload }, "*"); } catch (err) {}
+    });
+  }
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

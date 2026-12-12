@@ -23,6 +23,7 @@
     disableAnimations: false,
     theaterMode: false,
     sideEpisodes: true,
+    textEpisodes: true,
     rememberPlayer: true,
     keepDownloader: true,
     showDebugLogs: false,
@@ -49,17 +50,17 @@
     [
       "ary-no-anim", "ary-hide-rows", "ary-hide-trending", "ary-hide-footer",
       "ary-hide-cookie", "ary-block-ads", "ary-hide-overlays", "ary-allow-ads",
-      "ary-clean-empty", "ary-fast-fonts", "ary-fast-thumbs",
-      "ary-theater", "ary-side-episodes", "ary-on-video",
+      "ary-clean-empty", "ary-fast-fonts", "ary-fast-thumbs", "ary-stop-trailers",
+      "ary-theater", "ary-side-episodes", "ary-text-episodes", "ary-on-video",
     ].forEach((cls) => html.classList.remove(cls));
-    document.querySelectorAll(".ary-theater-btn, .ary-dl-wrap").forEach((el) => el.remove());
+    document.querySelectorAll(".ary-theater-btn, .ary-dl-wrap, .ary-dl-toast").forEach((el) => el.remove());
     if (typeof sideResizeObs !== "undefined" && sideResizeObs) {
       sideResizeObs.disconnect();
       sideObservedEl = null;
     }
   }
 
-  function applySettings() {
+  function syncHtmlClasses() {
     if (!S.extensionEnabled) {
       clearExtensionUI();
       return;
@@ -76,11 +77,24 @@
     html.classList.toggle("ary-clean-empty", !!S.cleanEmpty);
     html.classList.toggle("ary-fast-fonts", !!S.fastFonts);
     html.classList.toggle("ary-fast-thumbs", !!S.fastThumbnails);
+    html.classList.toggle("ary-stop-trailers", !!S.stopHeroVideo);
     html.classList.toggle("ary-theater", !!S.theaterMode);
     html.classList.toggle("ary-side-episodes", !!S.sideEpisodes);
+    html.classList.toggle("ary-text-episodes", !!S.textEpisodes);
     html.classList.toggle("ary-on-video", /^\/video\//.test(location.pathname));
+  }
+  syncHtmlClasses();
+
+  function applySettings() {
+    if (!S.extensionEnabled) {
+      clearExtensionUI();
+      return;
+    }
+    syncHtmlClasses();
+    if (typeof markSections === "function") markSections();
+    if (S.stopHeroVideo && typeof stopHeroVideos === "function") stopHeroVideos();
     if (!S.keepDownloader) {
-      document.querySelectorAll(".ary-dl-wrap").forEach((el) => el.remove());
+      document.querySelectorAll(".ary-dl-wrap, .ary-dl-toast").forEach((el) => el.remove());
     } else if (typeof ensureDownloadButton === "function") {
       ensureDownloadButton();
     }
@@ -92,22 +106,22 @@
   // Section marking (from the v6 reference implementation): the home
   // page renders every rail as .main-sections; trending/popular rails
   // are tagged so the CSS can hide them separately from category rows.
-  const TRENDING_RE = /trending|most popular|top\s*10/i;
+  const TRENDING_RE = /trending|most popular|top\s*10|popular in your region/i;
 
   function markSections() {
     if (!document.body) return;
     try {
-      document.querySelectorAll(".main-sections").forEach((el) => {
-        // Re-evaluate every pass: a rail first seen before its heading
-        // rendered (or with a card title first) must not stay mistagged.
-        const heads = el.querySelectorAll("h1, h2, h3, h4, h5, h6");
+      document.querySelectorAll(".main-sections, .streamit-block, .upcomimg-block").forEach((el) => {
+        const heads = el.querySelectorAll("h1, h2, h3, h4, h5, h6, [class*='title'], .iq-main-header");
         let trending = false;
-        heads.forEach((h) => { if (TRENDING_RE.test(h.textContent || "")) trending = true; });
-        if (!heads.length) {
-          const t = el.querySelector('[class*="title"]');
-          if (!t) return;
-          trending = TRENDING_RE.test(t.textContent || "");
-        }
+        let hasText = false;
+        heads.forEach((h) => {
+          const txt = (h.textContent || "").trim();
+          if (!txt) return;
+          hasText = true;
+          if (TRENDING_RE.test(txt)) trending = true;
+        });
+        if (!hasText) return;
         const val = trending ? "trending" : "row";
         if (el.getAttribute("data-ary-rail") !== val) el.setAttribute("data-ary-rail", val);
       });
@@ -118,20 +132,31 @@
     markSections();
     let pending = false;
     try {
-      const observer = new MutationObserver(() => {
+      const observer = new MutationObserver((mutations) => {
+        if (location.href !== dl.url && typeof handleSpaNav === "function") handleSpaNav();
+        if (S.extensionEnabled && S.stopHeroVideo && typeof preserveBannerThumbnails === "function") {
+          preserveBannerThumbnails();
+        }
+        if (S.extensionEnabled && S.textEpisodes && dlOnVideoPage()) {
+          mutations.forEach((m) => m.addedNodes.forEach((n) => {
+            if (n && n.nodeType === 1) stripEpisodeThumbs(n);
+          }));
+        }
         if (pending) return;
         pending = true;
         setTimeout(() => {
           pending = false;
           if (!S.extensionEnabled) return;
+          document.documentElement.classList.toggle("ary-on-video", /^\/video\//.test(location.pathname));
           markSections();
           if (S.stopHeroVideo) stopHeroVideos();
           if (S.cleanEmpty) dedupeStyles();
+          if (S.textEpisodes && dlOnVideoPage()) stripEpisodeThumbs();
           if (S.fastThumbnails && typeof boostThumbnails === "function") boostThumbnails();
           syncSideEpisodes();
           if (typeof ensureTheaterButton === "function") ensureTheaterButton();
           if (typeof ensureDownloadButton === "function") ensureDownloadButton();
-        }, 400);
+        }, 250);
       });
       observer.observe(document.documentElement, { childList: true, subtree: true });
     } catch (e) {}
@@ -196,14 +221,87 @@
     return data;
   }
 
+  function isEpisodePgUrl(url) {
+    return /be\.aryplus\.tv\/api\/(?:v\d+\/)?cdn\/pg\/[^?]+\?.*\bpage=1\b/i.test(String(url || ""));
+  }
+
+  function expandEpisodePgUrl(url) {
+    return String(url || "").replace(/([?&]limit=)\d+/i, "$1500");
+  }
+
+  async function fetchAllEpisodePages(firstUrl, fetchInit) {
+    const f = rawFetch || W.fetch;
+    const expandedFirst = expandEpisodePgUrl(firstUrl);
+    const res = await f(expandedFirst, fetchInit);
+    if (!res || !res.ok) return res;
+    try {
+      const json = await res.clone().json();
+      const totalPages = Math.min(50, Number((json && (json.totalPages || (json.pagination && json.pagination.totalPages))) || 1));
+      if (totalPages > 1 && Array.isArray(json.episode)) {
+        const pageUrls = [];
+        for (let p = 2; p <= totalPages; p++) {
+          pageUrls.push(expandedFirst.replace(/([?&]page=)1\b/i, "$1" + p));
+        }
+        const extra = await Promise.all(pageUrls.map((u) => f(u, fetchInit).then((r) => (r && r.ok ? r.json() : null)).catch(() => null)));
+        const seen = new Set(json.episode.map((ep) => ep && ep._id).filter(Boolean));
+        extra.forEach((d) => {
+          if (!d || !Array.isArray(d.episode)) return;
+          d.episode.forEach((ep) => {
+            if (ep && ep._id && !seen.has(ep._id)) {
+              seen.add(ep._id);
+              json.episode.push(ep);
+            }
+          });
+        });
+        if ("totalPages" in json) json.totalPages = 1;
+        if (json.pagination && "totalPages" in json.pagination) json.pagination.totalPages = 1;
+        return new W.Response(JSON.stringify(json), {
+          status: res.status,
+          statusText: res.statusText,
+          headers: res.headers,
+        });
+      }
+    } catch (e) {}
+    return res;
+  }
+
+  function sendSyntheticXhr(self, url, text, parsedJson) {
+    try {
+      let response = text;
+      if (self.responseType === "json") {
+        response = parsedJson !== undefined ? parsedJson : (() => { try { return JSON.parse(text); } catch (e) { return {}; } })();
+      } else if (self.responseType === "document") {
+        response = new W.DOMParser().parseFromString(text || "<VAST/>", "text/xml");
+      } else if (self.responseType === "arraybuffer") {
+        response = new W.TextEncoder().encode(text).buffer;
+      } else if (self.responseType === "blob") {
+        response = new W.Blob([text], { type: "text/plain" });
+      }
+      Object.defineProperty(self, "readyState", { value: 4, configurable: true });
+      Object.defineProperty(self, "status", { value: 200, configurable: true });
+      Object.defineProperty(self, "statusText", { value: "OK", configurable: true });
+      Object.defineProperty(self, "responseText", { value: text, configurable: true });
+      Object.defineProperty(self, "response", { value: response, configurable: true });
+      Object.defineProperty(self, "responseURL", { value: url, configurable: true });
+    } catch (e) {}
+    try { self.dispatchEvent(new W.Event("readystatechange")); } catch (e) {}
+    try { self.dispatchEvent(new W.Event("load")); } catch (e) {}
+    try { self.dispatchEvent(new W.Event("loadend")); } catch (e) {}
+    if (typeof self.onreadystatechange === "function") { try { self.onreadystatechange(); } catch (e) {} }
+    if (typeof self.onload === "function") { try { self.onload(); } catch (e) {} }
+  }
+
   function installNetworkHooks() {
     try {
       const origFetch = W.fetch;
       if (typeof origFetch === "function" && !origFetch.__aryWrapped) {
         rawFetch = origFetch.bind(W);
         const wrapped = function (input, init) {
-          const url = (typeof input === "string") ? input : (input && input.url) || "";
+          let url = (typeof input === "string") ? input : (input && input.url) || "";
           dlNoteUrl(url);
+          if (S.extensionEnabled && isEpisodePgUrl(url)) {
+            return fetchAllEpisodePages(url, init);
+          }
           if (isAdUrl(url)) {
             const body = payloadFor(url);
             const ct = isVastUrl(url) ? "application/xml" : (body.startsWith("{") ? "application/json" : "text/plain");
@@ -236,10 +334,25 @@
       if (!XHR.prototype.__aryOpen) {
         const origOpen = XHR.prototype.open;
         const origSend = XHR.prototype.send;
+        const origSetHeader = XHR.prototype.setRequestHeader;
         XHR.prototype.open = function (method, url, ...rest) {
-          try { this.__aryAdUrl = String(url || ""); } catch (e) {}
-          dlNoteUrl(url);
-          return origOpen.call(this, method, url, ...rest);
+          let nextUrl = String(url || "");
+          if (S.extensionEnabled && isEpisodePgUrl(nextUrl)) {
+            nextUrl = expandEpisodePgUrl(nextUrl);
+          }
+          try {
+            this.__aryAdUrl = nextUrl;
+            this.__aryHeaders = {};
+          } catch (e) {}
+          dlNoteUrl(nextUrl);
+          return origOpen.call(this, method, nextUrl, ...rest);
+        };
+        XHR.prototype.setRequestHeader = function (k, v) {
+          try {
+            if (!this.__aryHeaders) this.__aryHeaders = {};
+            this.__aryHeaders[k] = v;
+          } catch (e) {}
+          return origSetHeader.call(this, k, v);
         };
         XHR.prototype.__aryOpen = true;
         XHR.prototype.send = function (body) {
@@ -247,28 +360,25 @@
           if (isAdUrl(url)) {
             const self = this;
             const text = payloadFor(url);
-            setTimeout(() => {
-              try {
-                let response = text;
-                if (self.responseType === "json") {
-                  try { response = JSON.parse(text); } catch (e) { response = {}; }
-                }
-                else if (self.responseType === "document") response = new W.DOMParser().parseFromString(text || "<VAST/>", "text/xml");
-                else if (self.responseType === "arraybuffer") response = new W.TextEncoder().encode(text).buffer;
-                else if (self.responseType === "blob") response = new W.Blob([text], { type: "text/plain" });
-                Object.defineProperty(self, "readyState", { value: 4, configurable: true });
-                Object.defineProperty(self, "status", { value: 200, configurable: true });
-                Object.defineProperty(self, "statusText", { value: "OK", configurable: true });
-                Object.defineProperty(self, "responseText", { value: text, configurable: true });
-                Object.defineProperty(self, "response", { value: response, configurable: true });
-                Object.defineProperty(self, "responseURL", { value: url, configurable: true });
-              } catch (e) {}
-              try { self.dispatchEvent(new W.Event("readystatechange")); } catch (e) {}
-              try { self.dispatchEvent(new W.Event("load")); } catch (e) {}
-              try { self.dispatchEvent(new W.Event("loadend")); } catch (e) {}
-              if (typeof self.onreadystatechange === "function") { try { self.onreadystatechange(); } catch (e) {} }
-              if (typeof self.onload === "function") { try { self.onload(); } catch (e) {} }
-            }, 0);
+            setTimeout(() => sendSyntheticXhr(self, url, text), 0);
+            return undefined;
+          }
+          if (S.extensionEnabled && isEpisodePgUrl(url) && rawFetch) {
+            const self = this;
+            const hdrs = this.__aryHeaders || {};
+            const creds = this.withCredentials ? "include" : "same-origin";
+            fetchAllEpisodePages(url, { headers: hdrs, credentials: creds }).then(async (res) => {
+              if (!res || !res.ok) {
+                origSend.call(self, body);
+                return;
+              }
+              const text = await res.text();
+              let parsed;
+              try { parsed = JSON.parse(text); } catch (e) {}
+              sendSyntheticXhr(self, url, text, parsed);
+            }).catch(() => {
+              try { origSend.call(self, body); } catch (e) {}
+            });
             return undefined;
           }
           if (S.extensionEnabled && S.blockAds && isEpisodeApiUrl(url)) {
@@ -328,6 +438,129 @@
   }
 
   installNetworkHooks();
+
+  function installEpisodeImageBlocker() {
+    try {
+      const desc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+      if (!desc || !desc.set || desc.set.__aryImgBlocked) return;
+      const nativeSet = desc.set;
+      const nativeGet = desc.get;
+      const isEpisodeImg = (el) => {
+        if (!el || !el.classList) return false;
+        if (el.classList.contains("episode-image") || el.classList.contains("episode-icon-img")) return true;
+        return !!(el.closest && el.closest(".episodes-grid-container"));
+      };
+      const shouldIntercept = (val) => {
+        if (!S.extensionEnabled || !S.textEpisodes || !/^\/video\//.test(location.pathname)) return false;
+        const u = String(val || "");
+        return /images\.aryplus\.tv\/|play-white\.svg/i.test(u);
+      };
+      Object.defineProperty(HTMLImageElement.prototype, "src", {
+        configurable: true,
+        enumerable: desc.enumerable,
+        get() { return nativeGet ? nativeGet.call(this) : ""; },
+        set(val) {
+          if (!shouldIntercept(val)) return nativeSet.call(this, val);
+          if (this.isConnected) {
+            if (isEpisodeImg(this)) {
+              this.dataset.aryStripped = "1";
+              return;
+            }
+            return nativeSet.call(this, val);
+          }
+          const self = this;
+          self.__aryPendingSrc = val;
+          queueMicrotask(() => {
+            if (self.__aryPendingSrc !== val) return;
+            if (S.extensionEnabled && S.textEpisodes && /^\/video\//.test(location.pathname) && isEpisodeImg(self)) {
+              self.dataset.aryStripped = "1";
+              return;
+            }
+            nativeSet.call(self, val);
+          });
+        },
+      });
+      const newDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+      if (newDesc && newDesc.set) newDesc.set.__aryImgBlocked = true;
+
+      const origSetAttr = Element.prototype.setAttribute;
+      if (!origSetAttr.__aryImgAttrBlocked) {
+        const wrappedSetAttr = function (name, value) {
+          if (this.tagName === "IMG" && typeof name === "string" && name.toLowerCase() === "src" && shouldIntercept(value)) {
+            this.src = value;
+            return;
+          }
+          return origSetAttr.call(this, name, value);
+        };
+        wrappedSetAttr.__aryImgAttrBlocked = true;
+        Element.prototype.setAttribute = wrappedSetAttr;
+      }
+    } catch (e) {}
+  }
+
+  installEpisodeImageBlocker();
+
+  function isMainPlayerVideo(v) {
+    if (!v || !v.classList) return false;
+    if (v.classList.contains("main-video") || v.dataset.aryUserPlayed === "1") return true;
+    return !!(v.closest && v.closest(".shaka-player-container, .netflix-player, .rmp-container"));
+  }
+
+  function installTrailerBlocker() {
+    try {
+      const origPlay = HTMLMediaElement.prototype.play;
+      if (typeof origPlay === "function" && !origPlay.__aryTrailerGuarded) {
+        const wrappedPlay = function () {
+          if (S.extensionEnabled && S.stopHeroVideo && this.tagName === "VIDEO" && !isMainPlayerVideo(this)) {
+            try { this.pause(); } catch (e) {}
+            return Promise.resolve();
+          }
+          return origPlay.apply(this, arguments);
+        };
+        wrappedPlay.__aryTrailerGuarded = true;
+        HTMLMediaElement.prototype.play = wrappedPlay;
+      }
+
+      const desc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+      if (desc && desc.set && !desc.set.__aryTrailerSrcGuarded) {
+        const nativeSet = desc.set;
+        const nativeGet = desc.get;
+        Object.defineProperty(HTMLMediaElement.prototype, "src", {
+          configurable: true,
+          enumerable: desc.enumerable,
+          get() { return nativeGet ? nativeGet.call(this) : ""; },
+          set(val) {
+            if (!S.extensionEnabled || !S.stopHeroVideo || this.tagName !== "VIDEO" || !val) {
+              return nativeSet.call(this, val);
+            }
+            if (isMainPlayerVideo(this)) return nativeSet.call(this, val);
+            if (this.isConnected) {
+              this.autoplay = false;
+              this.preload = "none";
+              this.dataset.aryDeferredSrc = String(val);
+              return;
+            }
+            const self = this;
+            self.__aryPendingVideoSrc = val;
+            queueMicrotask(() => {
+              if (self.__aryPendingVideoSrc !== val) return;
+              if (S.extensionEnabled && S.stopHeroVideo && !isMainPlayerVideo(self)) {
+                self.autoplay = false;
+                self.preload = "none";
+                self.dataset.aryDeferredSrc = String(val);
+                return;
+              }
+              nativeSet.call(self, val);
+            });
+          },
+        });
+        const newDesc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
+        if (newDesc && newDesc.set) newDesc.set.__aryTrailerSrcGuarded = true;
+      }
+    } catch (e) {}
+  }
+
+  installTrailerBlocker();
 
   /* ------------------------------------------------------------------ stubs */
   function makeListeners() {
@@ -908,153 +1141,185 @@
     }
   }
 
-  function dlSaveBlob(blob, filename) {
-    const a = document.createElement("a");
-    a.href = W.URL.createObjectURL(blob);
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => W.URL.revokeObjectURL(a.href), 60000);
+  let bgSeq = 0;
+  let bgState = null;
+  let bgPollTimer = null;
+  let bgToastDismissed = false;
+  let bgToastHideTimer = null;
+
+  function renderBgToast() {
+    if (!S.extensionEnabled || !S.keepDownloader || !document.body) {
+      document.querySelectorAll(".ary-dl-toast").forEach((el) => el.remove());
+      return;
+    }
+    const st = bgState;
+    const show = !!(st && !bgToastDismissed && (st.busy || (st.progress === 1 && st.status === "Saved") || st.statusErr));
+    if (!show) {
+      document.querySelectorAll(".ary-dl-toast").forEach((el) => el.remove());
+      return;
+    }
+    let toast = document.querySelector(".ary-dl-toast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.className = "ary-dl-toast";
+      toast.innerHTML =
+        '<div class="ary-dl-toast-ring">' +
+          '<svg viewBox="0 0 38 38">' +
+            '<circle class="ary-dl-toast-ring-bg" cx="19" cy="19" r="15.5"></circle>' +
+            '<circle class="ary-dl-toast-ring-fg" cx="19" cy="19" r="15.5"></circle>' +
+          "</svg>" +
+          '<span class="ary-dl-toast-pct">0%</span>' +
+        "</div>" +
+        '<div class="ary-dl-toast-body">' +
+          '<div class="ary-dl-toast-title"></div>' +
+          '<div class="ary-dl-toast-meta"></div>' +
+        "</div>" +
+        '<button type="button" class="ary-dl-toast-act"></button>';
+      toast.querySelector(".ary-dl-toast-act").addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (bgState && bgState.busy) {
+          bgRequest("dl-bg-cancel").then(() => syncBgState());
+        } else {
+          bgToastDismissed = true;
+          toast.remove();
+        }
+      });
+      document.body.appendChild(toast);
+    }
+
+    toast.classList.toggle("err", !!st.statusErr);
+    const pct = st.progress >= 0 ? Math.max(0, Math.min(100, Math.round(st.progress * 100))) : 0;
+    const circ = 2 * Math.PI * 15.5;
+    const fg = toast.querySelector(".ary-dl-toast-ring-fg");
+    if (fg) {
+      fg.style.strokeDasharray = String(circ);
+      fg.style.strokeDashoffset = String(circ * (1 - pct / 100));
+    }
+    const pctEl = toast.querySelector(".ary-dl-toast-pct");
+    if (pctEl) pctEl.textContent = st.statusErr ? "!" : (pct + "%");
+
+    const titleEl = toast.querySelector(".ary-dl-toast-title");
+    if (titleEl) {
+      const labelPart = st.label ? " · " + st.label : "";
+      titleEl.textContent = (st.title || "ARY Plus Video") + labelPart;
+    }
+
+    const metaEl = toast.querySelector(".ary-dl-toast-meta");
+    if (metaEl) {
+      if (st.busy) {
+        const parts = [fmtDlMB(st.bytes || 0)];
+        const r = fmtDlRate(st.rate);
+        if (r) parts.push(r);
+        metaEl.textContent = parts.join(" · ");
+      } else {
+        metaEl.textContent = st.status || "";
+      }
+    }
+
+    const actEl = toast.querySelector(".ary-dl-toast-act");
+    if (actEl) {
+      actEl.textContent = st.busy ? "Cancel" : "✕";
+      actEl.className = "ary-dl-toast-act" + (st.busy ? " cancel" : "");
+      actEl.setAttribute("aria-label", st.busy ? "Cancel download" : "Dismiss");
+    }
+
+    if (!st.busy && st.status === "Saved" && !bgToastHideTimer) {
+      bgToastHideTimer = setTimeout(() => {
+        bgToastHideTimer = null;
+        if (!bgState || !bgState.busy) {
+          bgToastDismissed = true;
+          renderBgToast();
+        }
+      }, 6000);
+    }
+  }
+
+  function bgRequest(type, extra) {
+    return new Promise((resolve) => {
+      const id = "bg-" + (++bgSeq);
+      let done = false;
+      const onReply = (e) => {
+        if (e.source !== W || !e.data || e.data.source !== MSG) return;
+        if (e.data.type !== "dl-bg-reply" || e.data.id !== id) return;
+        done = true;
+        W.removeEventListener("message", onReply);
+        resolve(e.data.payload || null);
+      };
+      W.addEventListener("message", onReply);
+      try {
+        W.postMessage(Object.assign({ source: MSG, type, id }, extra || {}), "*");
+      } catch (err) {
+        done = true;
+        W.removeEventListener("message", onReply);
+        resolve({ error: "Bridge unavailable." });
+        return;
+      }
+      setTimeout(() => {
+        if (done) return;
+        W.removeEventListener("message", onReply);
+        resolve(null);
+      }, 4000);
+    });
+  }
+
+  function ensureBgPoll() {
+    if (bgPollTimer) return;
+    bgPollTimer = setInterval(() => {
+      if (!bgState || !bgState.busy) {
+        clearInterval(bgPollTimer);
+        bgPollTimer = null;
+        return;
+      }
+      syncBgState();
+    }, 400);
+  }
+
+  async function syncBgState() {
+    const st = await bgRequest("dl-bg-state");
+    if (st && typeof st === "object" && !st.error) {
+      if (st.busy && (!bgState || !bgState.busy)) {
+        bgToastDismissed = false;
+        if (bgToastHideTimer) { clearTimeout(bgToastHideTimer); bgToastHideTimer = null; }
+      }
+      bgState = st;
+      if (bgState.busy) ensureBgPoll();
+      renderBgToast();
+    }
+    return bgState;
   }
 
   async function dlDownloadMp4(v) {
-    if (dl.busy) return;
-    dl.busy = true;
-    const ctrl = new AbortController();
-    dl.abort = ctrl;
-    const fname = dlTitle() + " - " + v.label + ".mp4";
-    let writable = null;
-    const parts = [];
-    try {
-      dlCancelBtn(true);
-      // The save picker needs a real click inside the page; downloads
-      // started from the extension popup have no page activation, so
-      // they go straight to the Blob save.
-      const pageActivated = !!(navigator.userActivation && navigator.userActivation.isActive && document.hasFocus());
-      if (typeof W.showSaveFilePicker === "function" && pageActivated) {
-        try {
-          const handle = await W.showSaveFilePicker({
-            suggestedName: fname,
-            types: [{ description: "MP4 video", accept: { "video/mp4": [".mp4"] } }],
-          });
-          writable = await handle.createWritable();
-        } catch (e) {
-          // AbortError only means "user cancelled" when the picker was
-          // shown from a real page click; otherwise fall back to Blob.
-          if (e && e.name === "AbortError" && pageActivated) { dlStatus("Cancelled"); return; }
-          writable = null;
-        }
-      }
-      const write = async (buf) => { if (writable) await writable.write(buf); else parts.push(buf); };
-      dlProgress(0, "Starting…");
-      let text = await dlFetchText(v.url);
-      const nested = dlParseVariants(text, v.url);
-      let mediaUrl = v.url;
-      if (nested.length) { mediaUrl = nested[0].url; text = await dlFetchText(mediaUrl); }
-      const media = dlParseMedia(text, mediaUrl);
-      if (!media.segments.length) throw new Error("No media segments discovered.");
-      let transmuxer = null;
-      const pending = [];
-      if (media.initUrl) {
-        await write(await dlFetchBuf(media.initUrl, ctrl));
-      } else {
-        const mux = (typeof muxjs !== "undefined") ? muxjs : (W.muxjs || null);
-        if (!mux || !mux.mp4 || !mux.mp4.Transmuxer) throw new Error("Mux.js converter not available.");
-        transmuxer = new mux.mp4.Transmuxer({ keepOriginalTimestamps: true });
-        transmuxer.on("data", (seg) => {
-          if (seg.initSegment) pending.push(seg.initSegment);
-          if (seg.data) pending.push(seg.data);
-        });
-      }
-      const flushPending = async () => { while (pending.length) await write(pending.shift()); };
-      const total = media.segments.length;
-      const startedAt = Date.now();
-      let bytesDone = 0;
-      let fetchedBytes = 0;
-      let fetchedCount = 0;
-      const speedSamples = [];
-      let ewmaRate = 0;
-      let lastByteAt = startedAt;
-      let duration = 0;
-      text.split(/\r?\n/).forEach((l) => { const m = /^#EXTINF:([\d.]+)/.exec(l.trim()); if (m) duration += +m[1]; });
-      let totalBytes = v.bandwidth && duration ? Math.round(v.bandwidth / 8 * duration) : 0;
-      dl.state.bytes = 0; dl.state.total = totalBytes; dl.state.rate = 0;
-      const updateDynamicRate = () => {
-        const now = Date.now();
-        const cutoff = now - 1800;
-        while (speedSamples.length && speedSamples[0].t < cutoff) speedSamples.shift();
-        let sum = 0;
-        for (let k = 0; k < speedSamples.length; k++) sum += speedSamples[k].b;
-        const winMs = Math.max(350, Math.min(1800, now - startedAt));
-        const inst = sum / (winMs / 1000);
-        if (now - lastByteAt > 1500 && sum === 0) {
-          ewmaRate = ewmaRate * 0.4;
-          if (ewmaRate < 1024) ewmaRate = 0;
-        } else {
-          ewmaRate = ewmaRate > 0 ? (ewmaRate * 0.55 + inst * 0.45) : inst;
-        }
-        dl.state.rate = Math.round(ewmaRate);
-      };
-      const speedTimer = setInterval(updateDynamicRate, 250);
-      const buf = new Map();
-      let nextFetch = 0;
-      let nextWrite = 0;
-      let failed = null;
-      const worker = async () => {
-        while (nextFetch < total && !ctrl.signal.aborted && !failed) {
-          const i = nextFetch++;
-          try {
-            const chunk = await dlFetchBuf(media.segments[i], ctrl);
-            buf.set(i, chunk);
-            const now = Date.now();
-            fetchedBytes += chunk.byteLength;
-            fetchedCount++;
-            lastByteAt = now;
-            speedSamples.push({ t: now, b: chunk.byteLength });
-            dl.state.bytes = fetchedBytes;
-            if (fetchedCount >= 3) totalBytes = Math.round(fetchedBytes / fetchedCount * total);
-            dl.state.total = totalBytes;
-            updateDynamicRate();
-            dlProgress(totalBytes ? Math.min(0.99, fetchedBytes / totalBytes) : fetchedCount / total, "Downloading " + v.label);
-          } catch (e) { failed = e; }
-        }
-      };
-      const workers = [worker(), worker(), worker(), worker()];
-      try {
-        while (nextWrite < total) {
-          if (ctrl.signal.aborted) throw new Error("Cancelled.");
-          if (failed) throw failed;
-          if (buf.has(nextWrite)) {
-            const chunk = buf.get(nextWrite);
-            buf.delete(nextWrite);
-            if (transmuxer) { transmuxer.push(chunk); transmuxer.flush(); await flushPending(); }
-            else await write(chunk);
-            bytesDone += chunk.byteLength;
-            nextWrite++;
-            dl.state.bytes = Math.max(fetchedBytes, bytesDone);
-            dlProgress(totalBytes ? Math.min(1, dl.state.bytes / totalBytes) : nextWrite / total, "Downloading " + v.label);
-          } else {
-            await new Promise((r) => setTimeout(r, 25));
-          }
-        }
-        await Promise.all(workers);
-      } finally {
-        clearInterval(speedTimer);
-      }
-      if (writable) { await writable.close(); writable = null; }
-      else dlSaveBlob(new Blob(parts, { type: "video/mp4" }), fname);
-      dlStatus("Saved");
-    } catch (e) {
-      const cancelled = ctrl.signal.aborted || (e && (e.message === "Cancelled." || e.name === "AbortError"));
-      try { ctrl.abort(); } catch (err) {}
-      if (writable) { try { await writable.abort(); } catch (err) {} }
-      dlStatus(cancelled ? "Cancelled" : "Failed: " + (e && e.message ? e.message : e), !cancelled);
-    } finally {
-      dl.busy = false;
-      dl.abort = null;
-      dlCancelBtn(false);
-      if (dl.state.progress >= 0 && !dl.state.err) { dl.state.bytes = dl.state.total || dl.state.bytes; dl.state.progress = 1; dl.state.rate = 0; }
+    if ((bgState && bgState.busy) || dl.busy) return;
+    bgToastDismissed = false;
+    if (bgToastHideTimer) { clearTimeout(bgToastHideTimer); bgToastHideTimer = null; }
+    bgState = {
+      busy: true,
+      title: dlTitle(),
+      label: v.label,
+      status: "Starting…",
+      statusErr: false,
+      progress: 0,
+      bytes: 0,
+      total: 0,
+      rate: 0,
+    };
+    renderBgToast();
+    ensureBgPoll();
+    const res = await bgRequest("dl-bg-start", {
+      url: v.url,
+      label: v.label,
+      title: bgState.title,
+      bandwidth: v.bandwidth || 0,
+    });
+    if (res && res.error) {
+      bgState.busy = false;
+      bgState.status = res.error;
+      bgState.statusErr = true;
+      bgState.progress = -1;
+      renderBgToast();
+    } else {
+      syncBgState();
     }
   }
 
@@ -1082,17 +1347,18 @@
   function dlCancelBtn() {}
 
   function dlPublicState() {
+    const useBg = bgState && (bgState.busy || bgState.progress === 1 || bgState.statusErr);
     return {
       onVideoPage: dlOnVideoPage(),
       keepDownloader: !!S.keepDownloader,
-      title: dlTitle(),
-      busy: dl.busy,
-      status: dl.state.msg,
-      statusErr: dl.state.err,
-      progress: dl.state.progress,
-      bytes: dl.state.bytes,
-      total: dl.state.total,
-      rate: dl.state.rate,
+      title: (useBg && bgState.title) ? bgState.title : dlTitle(),
+      busy: useBg ? !!bgState.busy : dl.busy,
+      status: useBg ? (bgState.status || "") : dl.state.msg,
+      statusErr: useBg ? !!bgState.statusErr : dl.state.err,
+      progress: useBg ? bgState.progress : dl.state.progress,
+      bytes: useBg ? (bgState.bytes || 0) : dl.state.bytes,
+      total: useBg ? (bgState.total || 0) : dl.state.total,
+      rate: useBg ? (bgState.rate || 0) : dl.state.rate,
       eta: dl.state.eta || 0,
       variants: dl.variants.map((v) => ({ label: v.label, detail: v.detail, estBytes: v.estBytes || 0, url: v.url })),
     };
@@ -1105,18 +1371,20 @@
       try { W.postMessage({ source: MSG, type: "dl-reply", id: e.data.id, payload }, "*"); } catch (err) {}
     };
     const action = e.data.action;
-    if (action === "state") { reply(dlPublicState()); return; }
+    if (action === "state") {
+      syncBgState().then(() => reply(dlPublicState()));
+      return;
+    }
     if (action === "rescan") {
       dl.variants = [];
       dl.masters.clear();
       dlStatus("Rescanning…");
       dlScan();
-      reply(dlPublicState());
+      syncBgState().then(() => reply(dlPublicState()));
       return;
     }
     if (action === "cancel") {
-      if (dl.abort) dl.abort.abort();
-      reply(dlPublicState());
+      bgRequest("dl-bg-cancel").then(() => syncBgState()).then(() => reply(dlPublicState()));
       return;
     }
     const v = dl.variants[+e.data.index];
@@ -1129,6 +1397,32 @@
     }
   });
 
+  function handleSpaNav() {
+    if (location.href === dl.url) return;
+    dl.url = location.href;
+    dl.variants = [];
+    dl.masters.clear();
+    dl.state = { msg: "Press Play on the video.", err: false, progress: -1, bytes: 0, total: 0, rate: 0, eta: 0 };
+    if (typeof sideResizeObs !== "undefined" && sideResizeObs) {
+      sideResizeObs.disconnect();
+      sideObservedEl = null;
+    }
+    applySettings();
+    const refreshRouteUI = () => {
+      if (!S.extensionEnabled) return;
+      applySettings();
+      markSections();
+      if (S.stopHeroVideo) stopHeroVideos();
+      if (S.textEpisodes && dlOnVideoPage()) stripEpisodeThumbs();
+      syncSideEpisodes();
+      ensureTheaterButton();
+      ensureDownloadButton();
+      if (S.keepDownloader && dlOnVideoPage()) dlScan();
+    };
+    setTimeout(refreshRouteUI, 250);
+    setTimeout(refreshRouteUI, 750);
+  }
+
   function installDownloader() {
     try {
       const obs = new PerformanceObserver((list) => list.getEntries().forEach((e) => dlNoteUrl(e.name)));
@@ -1137,33 +1431,30 @@
       try { new PerformanceObserver((list) => list.getEntries().forEach((en) => dlNoteUrl(en.name))).observe({ entryTypes: ["resource"] }); } catch (err) {}
     }
     const bootDl = () => {
+      syncBgState();
       if (!S.keepDownloader || !dlOnVideoPage()) return;
       dlScan();
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootDl);
     else bootDl();
-    const onNav = () => {
-      if (location.href === dl.url) return;
-      dl.url = location.href;
-      dl.variants = [];
-      dl.masters.clear();
-      dl.state = { msg: "Press Play on the video.", err: false, progress: -1, bytes: 0, total: 0, rate: 0, eta: 0 };
-      applySettings();
-      setTimeout(bootDl, 600);
-    };
-    W.addEventListener("popstate", onNav);
-    W.addEventListener("hashchange", onNav);
+    W.addEventListener("popstate", handleSpaNav);
+    W.addEventListener("hashchange", handleSpaNav);
+    try {
+      if (W.navigation && typeof W.navigation.addEventListener === "function") {
+        W.navigation.addEventListener("currententrychange", handleSpaNav);
+      }
+    } catch (e) {}
     try {
       const push = history.pushState;
       history.pushState = function () {
         const ret = push.apply(this, arguments);
-        onNav();
+        handleSpaNav();
         return ret;
       };
       const rep = history.replaceState;
       history.replaceState = function () {
         const ret = rep.apply(this, arguments);
-        onNav();
+        handleSpaNav();
         return ret;
       };
     } catch (e) {}
@@ -1173,9 +1464,9 @@
 
   /* ------------------------------------------------------------------ ux & perf */
   const PLAYER_PREFS_KEY = "ary_player_prefs_v1";
-  let sideResizeObs = null;
-  let sideObservedEl = null;
-  let sideLastScrolledPath = "";
+  var sideResizeObs = null;
+  var sideObservedEl = null;
+  var sideLastScrolledPath = "";
 
   function toggleTheaterMode() {
     S.theaterMode = !S.theaterMode;
@@ -1340,12 +1631,14 @@
         pop.querySelector(".ary-dl-pop-cancel").addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          if (dl.abort) { try { dl.abort.abort(); } catch (err) {} }
-          renderDlPopover(pop);
+          bgRequest("dl-bg-cancel").then(() => syncBgState()).then(() => renderDlPopover(pop));
         });
         wrap.appendChild(pop);
+        syncBgState().then(() => renderDlPopover(pop));
         renderDlPopover(pop);
-        dlPopTimer = setInterval(() => renderDlPopover(pop), 400);
+        dlPopTimer = setInterval(() => {
+          syncBgState().then(() => renderDlPopover(pop));
+        }, 400);
       });
       wrap.appendChild(btn);
       const anchor = right.querySelector(".ary-theater-btn") || right.lastElementChild;
@@ -1410,11 +1703,39 @@
     } catch (e) {}
   }
 
+  function preserveBannerThumbnails() {
+    if (!S.extensionEnabled || !S.stopHeroVideo) return;
+    try {
+      document.querySelectorAll(".movie-banner-image").forEach((el) => {
+        const bg = el.style.backgroundImage || "";
+        if (bg && bg !== "none" && bg.indexOf("url(") !== -1) {
+          el.dataset.aryBannerBg = bg;
+        } else if (el.dataset.aryBannerBg && (!bg || bg === "none")) {
+          el.style.backgroundImage = el.dataset.aryBannerBg;
+        }
+        if (!el.__aryBgObserved && typeof MutationObserver === "function") {
+          el.__aryBgObserved = true;
+          const mo = new MutationObserver(() => {
+            if (!S.extensionEnabled || !S.stopHeroVideo) return;
+            const cur = el.style.backgroundImage || "";
+            if (cur && cur !== "none" && cur.indexOf("url(") !== -1) {
+              el.dataset.aryBannerBg = cur;
+            } else if (el.dataset.aryBannerBg && (!cur || cur === "none")) {
+              el.style.backgroundImage = el.dataset.aryBannerBg;
+            }
+          });
+          mo.observe(el, { attributes: true, attributeFilter: ["style"] });
+        }
+      });
+    } catch (e) {}
+  }
+
   function stopHeroVideos() {
-    if (!S.extensionEnabled || dlOnVideoPage() || !S.stopHeroVideo) return;
+    if (!S.extensionEnabled || !S.stopHeroVideo) return;
+    preserveBannerThumbnails();
     try {
       document.querySelectorAll("video").forEach((v) => {
-        if (v.classList.contains("main-video") || v.dataset.aryUserPlayed === "1") return;
+        if (isMainPlayerVideo(v)) return;
         if (v.preload !== "none") v.preload = "none";
         if (v.autoplay) { v.autoplay = false; v.removeAttribute("autoplay"); }
         if (!v.paused) { try { v.pause(); } catch (e) {} }
@@ -1427,11 +1748,14 @@
     } catch (e) {}
   }
 
+  let lastStyleCount = 0;
   function dedupeStyles() {
     if (!S.cleanEmpty) return;
     try {
+      const styles = document.querySelectorAll("style");
+      if (styles.length === lastStyleCount) return;
       const seen = new Set();
-      document.querySelectorAll("style").forEach((st) => {
+      styles.forEach((st) => {
         const txt = (st.textContent || "").trim();
         if (txt.length < 120) return;
         const sig = txt.length + ":" + txt.slice(0, 80) + ":" + txt.slice(-40);
@@ -1441,6 +1765,24 @@
         } else {
           seen.add(sig);
         }
+      });
+      lastStyleCount = document.querySelectorAll("style").length;
+    } catch (e) {}
+  }
+
+  function stripEpisodeThumbs(root) {
+    if (!S.extensionEnabled || !S.textEpisodes || !dlOnVideoPage()) return;
+    try {
+      const scope = root && root.querySelectorAll ? root : document;
+      const imgs = scope.matches && scope.matches(".episodes-grid-container img.episode-image, .episodes-grid-container img.episode-icon-img")
+        ? [scope]
+        : scope.querySelectorAll(".episodes-grid-container img.episode-image, .episodes-grid-container img.episode-icon-img");
+      imgs.forEach((img) => {
+        if (img.dataset.aryStripped === "1") return;
+        img.dataset.aryStripped = "1";
+        img.loading = "lazy";
+        if (img.hasAttribute("src")) img.removeAttribute("src");
+        if (img.hasAttribute("srcset")) img.removeAttribute("srcset");
       });
     } catch (e) {}
   }
@@ -1491,14 +1833,15 @@
   }
 
   function boostThumbnails() {
-    if (!S.extensionEnabled || !S.fastThumbnails) return;
+    if (!S.extensionEnabled || !S.fastThumbnails || dlOnVideoPage()) return;
     try {
       document.querySelectorAll("img").forEach((img) => {
+        if (img.closest && img.closest(".episodes-grid-container")) return;
         const src = img.getAttribute("src") || img.dataset.src || "";
         if (!src) return;
         if (img.loading === "lazy") img.loading = "eager";
         if (img.decoding !== "async") img.decoding = "async";
-        if (/images\.aryplus\.tv/i.test(src) || img.classList.contains("episode-image")) {
+        if (/images\.aryplus\.tv/i.test(src)) {
           if (!img.getAttribute("fetchpriority")) img.setAttribute("fetchpriority", "high");
           warmThumbUrl(src);
         }
@@ -1618,6 +1961,7 @@
     if (!S.extensionEnabled) return;
     if (S.stopHeroVideo) stopHeroVideos();
     if (S.cleanEmpty) dedupeStyles();
+    if (S.textEpisodes && dlOnVideoPage()) stripEpisodeThumbs();
     if (S.fastThumbnails) boostThumbnails();
     syncSideEpisodes();
     ensureTheaterButton();

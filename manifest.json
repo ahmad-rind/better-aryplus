@@ -19,7 +19,7 @@
       "48": "icons/icon48.png"
     }
   },
-  "permissions": ["storage", "declarativeNetRequest"],
+  "permissions": ["storage", "declarativeNetRequest", "downloads", "offscreen"],
   "host_permissions": [
     "https://aryplus.tv/*",
     "https://*.aryplus.tv/*"

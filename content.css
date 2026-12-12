@@ -107,6 +107,8 @@ html.ary-allow-ads .ary-notice-card {
 
 /* Section hiding (selectors from the v6 reference implementation) */
 html.ary-hide-rows .main-sections[data-ary-rail="row"],
+html.ary-hide-rows .streamit-block[data-ary-rail="row"],
+html.ary-hide-rows .upcomimg-block[data-ary-rail="row"],
 html.ary-hide-rows [data-section="category-row"],
 html.ary-hide-rows .category-row,
 html.ary-hide-rows .content-row {
@@ -114,9 +116,19 @@ html.ary-hide-rows .content-row {
 }
 
 html.ary-hide-trending .main-sections[data-ary-rail="trending"],
+html.ary-hide-trending .streamit-block[data-ary-rail="trending"],
+html.ary-hide-trending .upcomimg-block[data-ary-rail="trending"],
 html.ary-hide-trending [data-section="trending"],
 html.ary-hide-trending .trending-row,
 html.ary-hide-trending .popular-row {
+  display: none !important;
+}
+
+html.ary-stop-trailers video.scaleVideo,
+html.ary-stop-trailers video.scaleVideo + button[title="Unmute"],
+html.ary-stop-trailers video.scaleVideo + button[title="Mute"],
+html.ary-stop-trailers .banner-container video:not(.main-video),
+html.ary-stop-trailers .movie-banner video:not(.main-video) {
   display: none !important;
 }
 
@@ -384,22 +396,144 @@ html.ary-on-video:not(.ary-theater) .shaka-player-container {
     --bs-gutter-x: 0 !important;
     --bs-gutter-y: 0 !important;
   }
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) #left-tabs-example-tabpane-related .row {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-related"] .row {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 8px !important;
+    gap: 10px !important;
     margin: 0 !important;
     --bs-gutter-x: 0 !important;
     --bs-gutter-y: 0 !important;
   }
   html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container > .row > .col,
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) #left-tabs-example-tabpane-related .row > [class*="col"] {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-related"] .row > [class*="col"] {
     width: 100% !important;
     max-width: 100% !important;
     flex: none !important;
     padding: 0 !important;
   }
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-image-container {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-related"] img {
+    width: 100% !important;
+    height: auto !important;
+    object-fit: cover !important;
+    border-radius: 8px !important;
+    display: block !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-related"] .row > [class*="col"] {
+    position: relative !important;
+    overflow: hidden !important;
+    border-radius: 8px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-related"] .row > [class*="col"],
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-related"] .row > [class*="col"] * {
+    transform: none !important;
+    transition: border-color 0.15s ease, opacity 0.15s ease !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-related"] .block-images,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-related"] .iq-card,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-related"] [class*="card"] {
+    position: relative !important;
+    overflow: hidden !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 8px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-related"] [class*="hover"],
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-related"] .card-description,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-related"] .block-social-info {
+    display: none !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] {
+    padding: 6px 4px 12px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .card-style-grid {
+    margin-top: 6px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .row {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    margin: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .row + .row {
+    margin-top: 16px !important;
+    padding-top: 14px !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .row > *,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] [class*="col-"],
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .c-padding {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 0 0 auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] h6 {
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.05em !important;
+    text-transform: uppercase !important;
+    color: rgba(255, 255, 255, 0.65) !important;
+    margin: 0 0 8px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] p {
+    font-size: 13px !important;
+    line-height: 1.55 !important;
+    color: rgba(255, 255, 255, 0.88) !important;
+    margin: 0 !important;
+    word-break: break-word !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .d-flex.flex-wrap {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+    margin-top: 6px !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .cast {
+    display: inline-flex !important;
+    width: auto !important;
+    margin: 0 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .cast a,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .cast .btn,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .cast .view-all-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 5px 11px !important;
+    margin: 0 !important;
+    font-size: 12px !important;
+    line-height: 1.3 !important;
+    font-weight: 500 !important;
+    white-space: nowrap !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    color: rgba(255, 255, 255, 0.92) !important;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .cast a:hover,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .cast .btn:hover,
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .cast .view-all-btn:hover {
+    background: #a7ca11 !important;
+    border-color: #a7ca11 !important;
+    color: #000 !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater) [id$="-tabpane-more"] .video-wrapper {
+    width: 100% !important;
+    margin: 6px 0 0 !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+  }
+  html.ary-side-episodes.ary-on-video.ary-stop-trailers:not(.ary-theater) [id$="-tabpane-more"] .row > *:has(.video-wrapper),
+  html.ary-side-episodes.ary-on-video.ary-stop-trailers:not(.ary-theater) [id$="-tabpane-more"] .video-wrapper {
+    display: none !important;
+  }
+  html.ary-side-episodes.ary-on-video:not(.ary-theater):not(.ary-text-episodes) .episodes-grid-container .episode-image-container {
     aspect-ratio: 16 / 9 !important;
     border-radius: 10px !important;
     overflow: hidden !important;
@@ -407,13 +541,13 @@ html.ary-on-video:not(.ary-theater) .shaka-player-container {
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
     transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
   }
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-image {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater):not(.ary-text-episodes) .episodes-grid-container .episode-image {
     width: 100% !important;
     height: 100% !important;
     object-fit: cover !important;
     transition: transform 0.2s ease !important;
   }
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-gradient-blur-overlay {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater):not(.ary-text-episodes) .episodes-grid-container .episode-gradient-blur-overlay {
     height: 62% !important;
     background: linear-gradient(to top, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.5) 55%, transparent 100%) !important;
     backdrop-filter: none !important;
@@ -421,38 +555,127 @@ html.ary-on-video:not(.ary-theater) .shaka-player-container {
     mask-image: none !important;
     -webkit-mask-image: none !important;
   }
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-card-new:hover .episode-image-container {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater):not(.ary-text-episodes) .episodes-grid-container .episode-card-new:hover .episode-image-container {
     border-color: rgba(107, 254, 18, 0.55) !important;
   }
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-card-new:hover .episode-image {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater):not(.ary-text-episodes) .episodes-grid-container .episode-card-new:hover .episode-image {
     transform: scale(1.03) !important;
   }
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-number-container {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater):not(.ary-text-episodes) .episodes-grid-container .episode-number-container {
     bottom: 36px !important;
     left: 10px !important;
     margin-left: 0 !important;
   }
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-number-text-bottom {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater):not(.ary-text-episodes) .episodes-grid-container .episode-number-text-bottom {
     font-size: 13px !important;
     font-weight: 600 !important;
     line-height: 1.2 !important;
   }
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-bottom-left-container {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater):not(.ary-text-episodes) .episodes-grid-container .episode-bottom-left-container {
     bottom: 10px !important;
     left: 10px !important;
     margin-left: 0 !important;
   }
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-icon-wrapper {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater):not(.ary-text-episodes) .episodes-grid-container .episode-icon-wrapper {
     width: 22px !important;
     height: 22px !important;
   }
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-duration-text-bottom {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater):not(.ary-text-episodes) .episodes-grid-container .episode-duration-text-bottom {
     font-size: 12px !important;
   }
-  html.ary-side-episodes.ary-on-video:not(.ary-theater) .episodes-grid-container .episode-card-new.ary-current-ep .episode-image-container {
+  html.ary-side-episodes.ary-on-video:not(.ary-theater):not(.ary-text-episodes) .episodes-grid-container .episode-card-new.ary-current-ep .episode-image-container {
     border: 2px solid #6BFE12 !important;
     box-shadow: 0 0 12px rgba(107, 254, 18, 0.25) !important;
   }
+}
+
+/* Text-only episode button tiles (zero thumbnail fetches, fast scroll) */
+html.ary-text-episodes.ary-on-video .episodes-grid-container > .row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 6px !important;
+  margin: 0 !important;
+  --bs-gutter-x: 0 !important;
+  --bs-gutter-y: 0 !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container > .row > .col {
+  width: 100% !important;
+  max-width: 100% !important;
+  flex: none !important;
+  padding: 0 !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-card-new,
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-card-wrapper {
+  contain: layout style;
+  height: auto !important;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+  transition: none !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-image,
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-gradient-blur-overlay,
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-icon-wrapper {
+  display: none !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-image-container {
+  aspect-ratio: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 8px !important;
+  overflow: hidden !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-image-container > a {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 8px 11px !important;
+  text-decoration: none !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-number-container,
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-bottom-left-container {
+  position: static !important;
+  inset: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: auto !important;
+  transform: none !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-number-text-bottom {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  color: #f4f4f5 !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-duration-text-bottom {
+  font-size: 11.5px !important;
+  font-variant-numeric: tabular-nums !important;
+  color: rgba(255, 255, 255, 0.62) !important;
+  white-space: nowrap !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-card-new:hover .episode-image-container {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(107, 254, 18, 0.55) !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-card-new.ary-current-ep .episode-image-container {
+  background: rgba(107, 254, 18, 0.12) !important;
+  border: 1.5px solid #6BFE12 !important;
+  box-shadow: 0 0 10px rgba(107, 254, 18, 0.18) !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-card-new.ary-current-ep .episode-number-text-bottom {
+  color: #a3e635 !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-card-new.ary-current-ep .episode-number-text-bottom::before {
+  content: "▶ ";
+  font-size: 10px;
+  vertical-align: 1px;
 }
 
 /* In-player download button & minimal quality popover */
@@ -601,4 +824,107 @@ html.ary-on-video:not(.ary-theater) .shaka-player-container {
 .ary-dl-pop-btn:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+/* Bottom-left persistent download progress widget */
+.ary-dl-toast {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 2147483640;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 276px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px;
+  background: rgba(16, 16, 20, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65);
+  color: #f4f4f5;
+  font-family: Poppins, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+}
+.ary-dl-toast-ring {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ary-dl-toast-ring svg {
+  width: 38px;
+  height: 38px;
+  transform: rotate(-90deg);
+}
+.ary-dl-toast-ring-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 3.5;
+}
+.ary-dl-toast-ring-fg {
+  fill: none;
+  stroke: #a3e635;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.2s linear, stroke 0.2s ease;
+}
+.ary-dl-toast.err .ary-dl-toast-ring-fg {
+  stroke: #ef4444;
+}
+.ary-dl-toast-pct {
+  position: absolute;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f4f4f5;
+}
+.ary-dl-toast-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.ary-dl-toast-title {
+  font-weight: 600;
+  font-size: 12px;
+  color: #f4f4f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ary-dl-toast-meta {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #a1a1aa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.ary-dl-toast.err .ary-dl-toast-meta {
+  color: #ff7b7b;
+}
+.ary-dl-toast-act {
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
+  color: #e4e4e7;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.ary-dl-toast-act.cancel {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+.ary-dl-toast-act:hover {
+  filter: brightness(1.15);
 }

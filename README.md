@@ -24,12 +24,26 @@ A lightweight, open-source Chrome & Edge (Manifest V3) extension that improves t
 
 ## Features
 
-- **Ad, Tracker & Telemetry Blocking:** Blocks ad networks, tracking scripts, and ad overlays without causing "disable ad-blocker" errors.
-- **YouTube-Style Watch Page:** Side-by-side episode list next to the player and **Theater Mode (`T`)**.
-- **In-Player & Popup MP4 Downloader:** Download non-DRM episodes directly from the player control bar or extension popup with live speed and progress.
+- **Ad, Tracker & Telemetry Blocking:** Blocks ad networks, tracking scripts, and "Ads Are Blocked" overlays without breaking video playback.
+- **YouTube-Style Watch Page:** Side-by-side **Text-Only Episode List** (with full episode preloading and zero thumbnail fetches), responsive **More Info** & **Related** tabs, and **Theater Mode (`T`)**.
+- **Background MP4 Downloader:** Downloads non-DRM episodes in the background via MV3 Offscreen Documents (survives refreshes and page navigation) with a bottom-left live progress widget and clean episode filenames.
 - **Keyboard Shortcuts & Player Memory:** `Space`/`K` (play/pause), `J`/`L` or `←`/`→` (seek), `M` (mute), `F` (fullscreen), `T` (theater mode), plus remembers your volume and playback speed.
-- **Faster Browsing:** Instant thumbnail preloading, stops heavy background hero videos, and cleans up empty page clutter/cookie prompts.
+- **Faster Browsing & Trailer Blocking:** Blocks autoplay trailers/hero videos while keeping banner thumbnails visible, speeds up thumbnails, removes empty clutter/cookie prompts, and updates dynamically across SPA navigation.
 - **Clean Control Menu:** Categorized sub-menus, one-click presets (**Balanced** / **Ultra-Fast**), and a master **Enable / Disable** toggle in the header.
+
+---
+
+## What's New in v1.1.0
+
+- **Ad-Blocker Lockout Fix:** Hides the "Ads Are Blocked" modal and prevents GPT/IMA script-error signals from stalling video playback.
+- **Persistent Background Downloader:** Moved HLS-to-MP4 downloading to an MV3 Offscreen Document so downloads continue across page refreshes and navigation.
+- **Bottom-Left Progress Widget:** Added a floating bottom-left progress pill on `aryplus.tv` showing live download percentage, size, speed, and cancel control.
+- **Clean Download Filenames:** Fixed `blob:` downloads to save with the actual episode title and quality (e.g., `Show - Episode 38 · 480p.mp4`) instead of a UUID.
+- **Text-Only Episode List & Full Preload:** Replaced heavy episode thumbnail boxes with compact text tiles, blocked episode thumbnail network fetches, and preloaded all episode pages at once.
+- **Responsive More Info & Related Tabs:** Fixed side-panel **Related** 2-column grid hover containment and **More Info** full-width description and wrapping **Top Cast** chips.
+- **Trailer Blocker with Thumbnail Preservation:** Blocks autoplay trailers across all pages while preserving `.movie-banner-image` thumbnails when React tries to hide them.
+- **Dynamic SPA Navigation:** Syncs extension classes, episode lists, player buttons, and section tags automatically during client-side route changes without requiring a refresh.
+- **Release Workflow Fix:** Updated GitHub Actions release packaging to create distinct versioned releases (`v1.1.0`) and include `offscreen.html` and `offscreen.js`.
 
 ---
 

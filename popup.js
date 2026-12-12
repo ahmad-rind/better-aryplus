@@ -15,6 +15,7 @@ const DEFAULTS = {
   disableAnimations: false,
   theaterMode: false,
   sideEpisodes: true,
+  textEpisodes: true,
   rememberPlayer: true,
   keepDownloader: true,
   showDebugLogs: false,
@@ -48,6 +49,7 @@ const CATEGORIES = [
     sub: "Side episodes, theater & page sections",
     items: [
       { key: "sideEpisodes", name: "Side Episode Tiles" },
+      { key: "textEpisodes", name: "Text-Only Episode List" },
       { key: "theaterMode", name: "Theater Mode" },
       { key: "cleanEmpty", name: "Clean Empty Clutter" },
       { key: "hideCategoryRows", name: "Hide Category Rows" },
@@ -62,7 +64,7 @@ const CATEGORIES = [
     sub: "Thumbnails, hero video & fonts",
     items: [
       { key: "fastThumbnails", name: "Instant Thumbnails" },
-      { key: "stopHeroVideo", name: "Stop Background Video" },
+      { key: "stopHeroVideo", name: "Block Trailers & Hero Video" },
       { key: "fastFonts", name: "Fast System Fonts" },
     ],
   },
@@ -304,11 +306,12 @@ function fmtRate(bytesPerSec) {
   return bytesPerSec >= 1e6 ? (bytesPerSec / 1e6).toFixed(1) + " MB/s" : Math.round(bytesPerSec / 1e3) + " KB/s";
 }
 
-function dlRender(state) {
+function dlRender(state, bgState) {
   const st = document.getElementById("dl-status");
   const list = document.getElementById("dl-list");
   const prog = document.getElementById("dl-prog");
   const cancel = document.getElementById("dl-cancel");
+  const hasBg = !!(bgState && (bgState.busy || (bgState.progress === 1 && bgState.status === "Saved") || bgState.statusErr));
   const idle = (msg) => {
     st.textContent = lastSavedMsg ? msg + "  ·  Last: " + lastSavedMsg : msg;
     st.className = "dl-status";
@@ -317,38 +320,44 @@ function dlRender(state) {
     cancel.style.display = "none";
   };
   if (!S.extensionEnabled) { idle("Extension is disabled."); return; }
-  if (!state) { idle("Open aryplus.tv."); return; }
-  if (state.error) { st.textContent = state.error; st.className = "dl-status err"; return; }
-  if (!state.keepDownloader) { idle("Downloader is off."); return; }
-  if (!state.onVideoPage) { idle("Open a video page."); return; }
+  if (!hasBg) {
+    if (!state) { idle("Open aryplus.tv."); return; }
+    if (state.error) { st.textContent = state.error; st.className = "dl-status err"; return; }
+    if (!state.keepDownloader) { idle("Downloader is off."); return; }
+    if (!state.onVideoPage) { idle("Open a video page."); return; }
+  }
 
-  if (state.status === "Saved" || (state.statusErr && state.status)) {
-    const note = state.status + (state.title ? " (" + state.title.slice(0, 28) + ")" : "");
+  const active = hasBg ? bgState : state;
+  if (active.status === "Saved" || (active.statusErr && active.status)) {
+    const title = active.title || (state && state.title) || "";
+    const note = active.status + (title ? " (" + title.slice(0, 28) + ")" : "");
     if (note !== lastSavedMsg) {
       lastSavedMsg = note;
       chrome.storage.local.set({ lastDownload: note });
     }
   }
 
-  st.textContent = state.status || "";
-  st.className = "dl-status" + (state.statusErr ? " err" : "");
-  if (state.progress >= 0 && (state.busy || state.progress === 1)) {
+  const titlePrefix = hasBg && bgState.title && (!state || !state.onVideoPage) ? bgState.title + " · " : "";
+  st.textContent = titlePrefix + (active.status || "");
+  st.className = "dl-status" + (active.statusErr ? " err" : "");
+  if (active.progress >= 0 && (active.busy || active.progress === 1)) {
     prog.style.display = "block";
-    const pct = Math.round(state.progress * 100);
+    const pct = Math.round(active.progress * 100);
     document.getElementById("dl-fill").style.width = pct + "%";
-    const parts = [pct + "%", fmtMB(state.bytes || 0)];
-    if (state.busy) {
-      const r = fmtRate(state.rate);
+    const parts = [pct + "%", fmtMB(active.bytes || 0)];
+    if (active.busy) {
+      const r = fmtRate(active.rate);
       if (r) parts.push(r);
     }
     document.getElementById("dl-meta").textContent = parts.join("  ·  ");
   } else {
     prog.style.display = "none";
   }
-  cancel.style.display = state.busy ? "" : "none";
-  list.innerHTML = (state.variants || []).map((v, i) =>
+  cancel.style.display = active.busy ? "" : "none";
+  const variants = (state && state.onVideoPage && state.keepDownloader && state.variants) ? state.variants : [];
+  list.innerHTML = variants.map((v, i) =>
     '<div class="dl-row"><span class="q">' + v.label + "</span>" +
-    '<button data-dl="' + i + '"' + (state.busy ? " disabled" : "") + ">Download</button></div>"
+    '<button data-dl="' + i + '"' + (active.busy ? " disabled" : "") + ">Download</button></div>"
   ).join("");
   list.querySelectorAll("[data-dl]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -358,15 +367,21 @@ function dlRender(state) {
 }
 
 function dlPoll() {
-  dlRequest("state", undefined, dlRender);
+  chrome.runtime.sendMessage({ source: DL_MSG, type: "dl-bg-state" }, (bgState) => {
+    if (chrome.runtime.lastError) bgState = null;
+    dlRequest("state", undefined, (pageState) => dlRender(pageState, bgState));
+  });
 }
 
 document.getElementById("dl-rescan").addEventListener("click", () => {
-  dlRequest("rescan", undefined, dlRender);
+  chrome.runtime.sendMessage({ source: DL_MSG, type: "dl-bg-state" }, (bgState) => {
+    if (chrome.runtime.lastError) bgState = null;
+    dlRequest("rescan", undefined, (pageState) => dlRender(pageState, bgState));
+  });
 });
 
 document.getElementById("dl-cancel").addEventListener("click", () => {
-  dlRequest("cancel", undefined, dlRender);
+  chrome.runtime.sendMessage({ source: DL_MSG, type: "dl-bg-cancel" }, () => dlPoll());
 });
 
 dlPoll();
