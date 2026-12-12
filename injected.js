@@ -495,6 +495,58 @@
         });
       } catch (e) {}
     });
+    // Neutralize GPT / IMA script-load failure signals so the player
+    // does not enter ad-block lockout mode and refuse to start video.
+    try {
+      let rawGptFailed = false;
+      Object.defineProperty(W, "__aryGptScriptLoadFailed", {
+        configurable: true,
+        get: () => (S.extensionEnabled && S.blockAds ? false : rawGptFailed),
+        set(v) { rawGptFailed = v; },
+      });
+    } catch (e) {}
+    try {
+      const AD_SCRIPT_RE = /(securepubads\.g\.doubleclick\.net\/tag\/js\/gpt\.js|imasdk\.googleapis\.com\/js\/sdkloader\/ima3\.js|pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js)/i;
+      W.addEventListener("ary:gpt-script-load-failed", (e) => {
+        if (S.extensionEnabled && S.blockAds) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      }, true);
+      W.addEventListener("error", (e) => {
+        if (!S.extensionEnabled || !S.blockAds) return;
+        const src = e && e.target && e.target.src;
+        if (typeof src === "string" && AD_SCRIPT_RE.test(src)) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      }, true);
+      const stubAdScriptNode = (node) => {
+        if (!S.extensionEnabled || !S.blockAds) return;
+        if (!node || node.tagName !== "SCRIPT") return;
+        const src = node.src || (node.getAttribute && node.getAttribute("src")) || "";
+        if (!AD_SCRIPT_RE.test(src)) return;
+        try {
+          node.removeAttribute("src");
+          node.type = "text/plain";
+          setTimeout(() => {
+            try { if (typeof node.onload === "function") node.onload(new W.Event("load")); } catch (e) {}
+            try { node.dispatchEvent(new W.Event("load")); } catch (e) {}
+          }, 10);
+        } catch (e) {}
+      };
+      ["appendChild", "insertBefore"].forEach((method) => {
+        const orig = Node.prototype[method];
+        if (typeof orig === "function" && !orig.__aryScriptGuarded) {
+          const wrapped = function (newNode, ...rest) {
+            stubAdScriptNode(newNode);
+            return orig.call(this, newNode, ...rest);
+          };
+          wrapped.__aryScriptGuarded = true;
+          Node.prototype[method] = wrapped;
+        }
+      });
+    } catch (e) {}
   }
 
   installSdkStubs();
@@ -588,19 +640,33 @@
     } catch (e) {}
   }
 
+  function forceHideNoticeEl(el) {
+    if (!el || !el.style) return;
+    try {
+      el.style.setProperty("display", "none", "important");
+      el.style.setProperty("visibility", "hidden", "important");
+      el.style.setProperty("opacity", "0", "important");
+      el.style.setProperty("pointer-events", "none", "important");
+      el.style.setProperty("width", "0", "important");
+      el.style.setProperty("height", "0", "important");
+      el.style.setProperty("z-index", "-1", "important");
+      el.style.setProperty("backdrop-filter", "none", "important");
+    } catch (e) {}
+  }
+
   function hideOverlay(el) {
     let node = el;
     while (node && node !== document.body) {
       try {
         if (W.getComputedStyle(node).position === "fixed") {
-          node.style.setProperty("display", "none", "important");
+          forceHideNoticeEl(node);
           break;
         }
       } catch (e) {}
       node = node.parentElement;
     }
     if (!node || node === document.body) {
-      try { el.style.setProperty("display", "none", "important"); } catch (e) {}
+      forceHideNoticeEl(el);
     }
     try {
       document.body.style.overflow = "";
@@ -612,6 +678,16 @@
 
   function handlePossibleModal(root) {
     if (!root || root.nodeType !== 1 || !S.blockAds || !S.hideAdOverlays) return;
+    if (root.matches && root.matches(".ary-notice-overlay, .ary-notice-card")) {
+      forceHideNoticeEl(root);
+      resumeVideos();
+      return;
+    }
+    const notices = root.querySelectorAll ? root.querySelectorAll(".ary-notice-overlay, .ary-notice-card") : [];
+    if (notices.length) {
+      notices.forEach(forceHideNoticeEl);
+      resumeVideos();
+    }
     const text = root.textContent || "";
     if (!MODAL_TEXT_RE.test(text)) return;
     const buttons = root.querySelectorAll ? root.querySelectorAll("button") : [];
@@ -634,9 +710,9 @@
     if (!S.extensionEnabled) return;
     if (!S.blockAds && !S.hideAdOverlays) return;
     try {
-      document.querySelectorAll(".ary-notice-overlay, .ary-notice-card").forEach((n) => {
-        n.style.setProperty("display", "none", "important");
-      });
+      if (S.hideAdOverlays) {
+        document.querySelectorAll(".ary-notice-overlay, .ary-notice-card").forEach(forceHideNoticeEl);
+      }
       document.querySelectorAll(".player-suspended").forEach((n) => n.classList.remove("player-suspended"));
       document.querySelectorAll(".player-notice-active").forEach((n) => n.classList.remove("player-notice-active"));
       if (S.blockAds) {
