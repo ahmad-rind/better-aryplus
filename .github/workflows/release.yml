@@ -42,15 +42,33 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "ZIP_NAME=$ZIP_NAME" >> "$GITHUB_ENV"
 
+      - name: Extract release notes from README
+        run: |
+          awk -v tag="$TAG" '
+            $0 == "## What\x27s New in " tag { found=1; print; next }
+            found && (/^---$/ || /^## /) { exit }
+            found { print }
+          ' README.md > release_notes.md
+
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ZIP_NAME" --clobber
+            if [ -s release_notes.md ]; then
+              gh release edit "$TAG" --notes-file release_notes.md
+            fi
           else
-            gh release create "$TAG" "$ZIP_NAME" \
-              --target "$GITHUB_SHA" \
-              --title "$TAG" \
-              --generate-notes
+            if [ -s release_notes.md ]; then
+              gh release create "$TAG" "$ZIP_NAME" \
+                --target "$GITHUB_SHA" \
+                --title "$TAG" \
+                --notes-file release_notes.md
+            else
+              gh release create "$TAG" "$ZIP_NAME" \
+                --target "$GITHUB_SHA" \
+                --title "$TAG" \
+                --generate-notes
+            fi
           fi
