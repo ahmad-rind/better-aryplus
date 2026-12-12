@@ -33,7 +33,7 @@ A lightweight, open-source Chrome & Edge (Manifest V3) extension that improves t
 
 ---
 
-## What's New in v1.1.0
+## What's New in v1.2.0
 
 - **Ad-Blocker Lockout Fix:** Hides the "Ads Are Blocked" modal and prevents GPT/IMA script-error signals from stalling video playback.
 - **Persistent Background Downloader:** Moved HLS-to-MP4 downloading to an MV3 Offscreen Document so downloads continue across page refreshes and navigation.
@@ -43,7 +43,7 @@ A lightweight, open-source Chrome & Edge (Manifest V3) extension that improves t
 - **Responsive More Info & Related Tabs:** Fixed side-panel **Related** 2-column grid hover containment and **More Info** full-width description and wrapping **Top Cast** chips.
 - **Trailer Blocker with Thumbnail Preservation:** Blocks autoplay trailers across all pages while preserving `.movie-banner-image` thumbnails when React tries to hide them.
 - **Dynamic SPA Navigation:** Syncs extension classes, episode lists, player buttons, and section tags automatically during client-side route changes without requiring a refresh.
-- **Release Workflow Fix:** Updated GitHub Actions release packaging to create distinct versioned releases (`v1.1.0`) and include `offscreen.html` and `offscreen.js`.
+- **Release Workflow Fix:** Updated GitHub Actions release packaging to create distinct versioned releases (`v1.2.0`) and include `offscreen.html` and `offscreen.js`.
 
 ---
 

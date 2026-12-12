@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ARY Plus Control Center",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Enhance aryplus.tv with ad, tracker, and telemetry blocking, cleaner layout, player controls, and non-DRM MP4 saving.",
   "minimum_chrome_version": "111",
   "icons": {
