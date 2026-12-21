@@ -45,6 +45,7 @@ jobs:
       - name: Extract release notes from README
         run: |
           awk -v tag="$TAG" '
+            { sub(/\r$/, "") }
             $0 == "## What\x27s New in " tag { found=1; print; next }
             found && (/^---$/ || /^## /) { exit }
             found { print }

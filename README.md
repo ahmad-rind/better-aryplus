@@ -33,17 +33,14 @@ A lightweight, open-source Chrome & Edge (Manifest V3) extension that improves t
 
 ---
 
-## What's New in v1.2.0
+## What's New in v1.2.1
 
-- **Ad-Blocker Lockout Fix:** Hides the "Ads Are Blocked" modal and prevents GPT/IMA script-error signals from stalling video playback.
-- **Persistent Background Downloader:** Moved HLS-to-MP4 downloading to an MV3 Offscreen Document so downloads continue across page refreshes and navigation.
-- **Bottom-Left Progress Widget:** Added a floating bottom-left progress pill on `aryplus.tv` showing live download percentage, size, speed, and cancel control.
-- **Clean Download Filenames:** Fixed `blob:` downloads to save with the actual episode title and quality (e.g., `Show - Episode 38 · 480p.mp4`) instead of a UUID.
-- **Text-Only Episode List & Full Preload:** Replaced heavy episode thumbnail boxes with compact text tiles, blocked episode thumbnail network fetches, and preloaded all episode pages at once.
-- **Responsive More Info & Related Tabs:** Fixed side-panel **Related** 2-column grid hover containment and **More Info** full-width description and wrapping **Top Cast** chips.
-- **Trailer Blocker with Thumbnail Preservation:** Blocks autoplay trailers across all pages while preserving `.movie-banner-image` thumbnails when React tries to hide them.
-- **Dynamic SPA Navigation:** Syncs extension classes, episode lists, player buttons, and section tags automatically during client-side route changes without requiring a refresh.
-- **Release Workflow Fix:** Updated GitHub Actions release packaging to create distinct versioned releases (`v1.2.0`) and include `offscreen.html` and `offscreen.js`.
+- **In-Progress Episode Card Fix:** In Text-Only Episode List mode, episodes you have already started now display a clean inline progress bar and timestamp instead of a broken play icon overlapping the title.
+- **Updated Ad Slot & Ad Video Blocking:** Added matching for ARY Plus's dynamic React GPT slots (`#player-display-*`), `3rd party ad content` iframes, and `Advertisement` video elements so ads stay hidden and are never auto-resumed.
+- **Expanded Ad Script Stubbing:** Added `sodar2.js`, `2mdn.net` instream client, and Google Funding Choices scripts to the safe script-load stub list to prevent silent ad-script errors.
+- **Smarter Homepage Thumbnail Loading:** Limited eager loading, `fetchpriority="high"`, and image pre-warming to near-viewport thumbnails so all homepage sections don't compete for bandwidth at once.
+- **More Reliable Style Deduplication:** Switched inline `<style>` deduplication from a partial prefix/suffix key to a full-text FNV-1a hash to avoid false collisions.
+- **Release Workflow Fix:** Handled Windows CRLF line endings when extracting release notes from `README.md` in GitHub Actions.
 
 ---
 

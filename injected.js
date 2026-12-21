@@ -58,6 +58,10 @@
       sideResizeObs.disconnect();
       sideObservedEl = null;
     }
+    if (typeof thumbObserver !== "undefined" && thumbObserver) {
+      thumbObserver.disconnect();
+      thumbObserver = null;
+    }
   }
 
   function syncHtmlClasses() {
@@ -500,8 +504,15 @@
 
   installEpisodeImageBlocker();
 
+  function isAdVideo(v) {
+    if (!v) return false;
+    const title = (v.getAttribute && v.getAttribute("title")) || v.title || "";
+    if (/^advertisement$/i.test(title.trim())) return true;
+    return !!(v.closest && v.closest(".ad-container, .rmp-ad-container, [class*='rmp-ad-']"));
+  }
+
   function isMainPlayerVideo(v) {
-    if (!v || !v.classList) return false;
+    if (!v || !v.classList || isAdVideo(v)) return false;
     if (v.classList.contains("main-video") || v.dataset.aryUserPlayed === "1") return true;
     return !!(v.closest && v.closest(".shaka-player-container, .netflix-player, .rmp-container"));
   }
@@ -739,7 +750,7 @@
       });
     } catch (e) {}
     try {
-      const AD_SCRIPT_RE = /(securepubads\.g\.doubleclick\.net\/tag\/js\/gpt\.js|imasdk\.googleapis\.com\/js\/sdkloader\/ima3\.js|pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js)/i;
+      const AD_SCRIPT_RE = /(securepubads\.g\.doubleclick\.net\/tag\/js\/gpt\.js|imasdk\.googleapis\.com\/js\/sdkloader\/ima3\.js|pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js|ep2\.adtrafficquality\.google\/sodar\/sodar2\.js|s0\.2mdn\.net\/instream\/video\/client\.js|fundingchoicesmessages\.google\.com\/)/i;
       W.addEventListener("ary:gpt-script-load-failed", (e) => {
         if (S.extensionEnabled && S.blockAds) {
           e.stopImmediatePropagation();
@@ -865,6 +876,7 @@
   function resumeVideos() {
     try {
       document.querySelectorAll("video").forEach((v) => {
+        if (isAdVideo(v)) return;
         if (v.paused && v.currentTime > 0) {
           const p = v.play();
           if (p && p.catch) p.catch(() => {});
@@ -1407,6 +1419,10 @@
       sideResizeObs.disconnect();
       sideObservedEl = null;
     }
+    if (typeof thumbObserver !== "undefined" && thumbObserver) {
+      thumbObserver.disconnect();
+      thumbObserver = null;
+    }
     applySettings();
     const refreshRouteUI = () => {
       if (!S.extensionEnabled) return;
@@ -1749,6 +1765,14 @@
   }
 
   let lastStyleCount = 0;
+  function hashText(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return str.length + ":" + (h >>> 0).toString(36);
+  }
   function dedupeStyles() {
     if (!S.cleanEmpty) return;
     try {
@@ -1758,7 +1782,7 @@
       styles.forEach((st) => {
         const txt = (st.textContent || "").trim();
         if (txt.length < 120) return;
-        const sig = txt.length + ":" + txt.slice(0, 80) + ":" + txt.slice(-40);
+        const sig = hashText(txt);
         if (seen.has(sig)) {
           st.disabled = true;
           st.remove();
@@ -1800,12 +1824,19 @@
     try {
       const parent = document.head || document.documentElement;
       if (!parent) return;
-      ["https://images.aryplus.tv", "https://be.aryplus.tv", "https://vod.aryzap.com"].forEach((href) => {
+      // <img> thumbnails on images.aryplus.tv are fetched WITHOUT CORS,
+      // so the preconnect must omit crossorigin to share the TLS socket pool.
+      const entries = [
+        { href: "https://images.aryplus.tv", cors: false },
+        { href: "https://be.aryplus.tv", cors: true },
+        { href: "https://vod.aryzap.com", cors: true },
+      ];
+      entries.forEach(({ href, cors }) => {
         if (!parent.querySelector('link[rel="preconnect"][href="' + href + '"]')) {
           const link = document.createElement("link");
           link.rel = "preconnect";
           link.href = href;
-          link.crossOrigin = "anonymous";
+          if (cors) link.crossOrigin = "anonymous";
           parent.appendChild(link);
         }
         if (!parent.querySelector('link[rel="dns-prefetch"][href="' + href + '"]')) {
@@ -1820,30 +1851,112 @@
   addPreconnects();
 
   const warmedThumbs = new Set();
+  let heroPreloaded = false;
+  let thumbObserver = null;
+
+  function preloadHeroImage() {
+    if (heroPreloaded || !S.extensionEnabled || !S.fastThumbnails || dlOnVideoPage()) return;
+    const parent = document.head || document.documentElement;
+    if (!parent) return;
+    try {
+      const isDesktop = (W.innerWidth || 1280) >= 768;
+      let href = "";
+      if (isDesktop) {
+        const srcEl = document.querySelector('.movie-banner picture source[media*="768px"][srcset]');
+        if (srcEl) {
+          href = (srcEl.getAttribute("srcset") || "").trim().split(/\s+/)[0] || "";
+        }
+      }
+      if (!href) {
+        const imgEl = document.querySelector(".movie-banner img[src]");
+        if (imgEl) href = imgEl.getAttribute("src") || "";
+      }
+      if (!href || !/^https:\/\/images\.aryplus\.tv\//i.test(href)) return;
+      heroPreloaded = true;
+      if (!parent.querySelector('link[rel="preload"][as="image"][href="' + href + '"]')) {
+        const link = document.createElement("link");
+        link.rel = "preload";
+        link.as = "image";
+        link.href = href;
+        link.setAttribute("fetchpriority", "high");
+        parent.appendChild(link);
+      }
+    } catch (e) {}
+  }
+
   function warmThumbUrl(url) {
     if (!S.extensionEnabled || !S.fastThumbnails || !url || warmedThumbs.has(url)) return;
-    if (warmedThumbs.size > 300) return;
+    if (warmedThumbs.size > 400) return;
     if (!/^https:\/\/images\.aryplus\.tv\//i.test(url)) return;
     warmedThumbs.add(url);
     try {
       const im = new Image();
       im.decoding = "async";
       im.src = url;
+      if (typeof im.decode === "function") im.decode().catch(() => {});
     } catch (e) {}
+  }
+
+  function promoteImg(img, priority) {
+    if (!img || !S.extensionEnabled || !S.fastThumbnails) return;
+    const src = img.getAttribute("src") || img.dataset.src || "";
+    if (!src || !/images\.aryplus\.tv/i.test(src)) return;
+    if (img.loading === "lazy") img.loading = "eager";
+    if (img.decoding !== "async" && priority !== "hero") img.decoding = "async";
+    if (priority === "hero") {
+      img.decoding = "sync";
+      img.setAttribute("fetchpriority", "high");
+    } else if (priority === "high") {
+      if (!img.getAttribute("fetchpriority")) img.setAttribute("fetchpriority", "high");
+    } else if (!img.getAttribute("fetchpriority")) {
+      img.setAttribute("fetchpriority", "low");
+    }
+    if (img.complete && img.naturalWidth > 0 && typeof img.decode === "function") {
+      img.decode().catch(() => {});
+    } else {
+      warmThumbUrl(src);
+    }
+  }
+
+  function ensureThumbObserver() {
+    if (thumbObserver || typeof IntersectionObserver !== "function") return thumbObserver;
+    thumbObserver = new IntersectionObserver((entries) => {
+      if (!S.extensionEnabled || !S.fastThumbnails || dlOnVideoPage()) return;
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const img = entry.target;
+        thumbObserver.unobserve(img);
+        const top = entry.boundingClientRect ? entry.boundingClientRect.top : 9999;
+        const nearFold = top < (W.innerHeight || 900) * 1.2;
+        promoteImg(img, nearFold ? "high" : "low");
+      });
+    }, { rootMargin: "900px 0px 1400px 0px", threshold: 0 });
+    return thumbObserver;
   }
 
   function boostThumbnails() {
     if (!S.extensionEnabled || !S.fastThumbnails || dlOnVideoPage()) return;
     try {
+      preloadHeroImage();
+      const foldLimit = (W.innerHeight || 900) * 1.2;
+      const obs = ensureThumbObserver();
       document.querySelectorAll("img").forEach((img) => {
         if (img.closest && img.closest(".episodes-grid-container")) return;
         const src = img.getAttribute("src") || img.dataset.src || "";
         if (!src) return;
-        if (img.loading === "lazy") img.loading = "eager";
         if (img.decoding !== "async") img.decoding = "async";
-        if (/images\.aryplus\.tv/i.test(src)) {
-          if (!img.getAttribute("fetchpriority")) img.setAttribute("fetchpriority", "high");
-          warmThumbUrl(src);
+        if (!/images\.aryplus\.tv/i.test(src)) return;
+        if (img.closest && img.closest(".movie-banner")) {
+          promoteImg(img, "hero");
+          return;
+        }
+        const rect = img.getBoundingClientRect();
+        const nearFold = rect.width > 0 && rect.height > 0 && rect.top < foldLimit && rect.bottom > -200;
+        if (nearFold) {
+          promoteImg(img, "high");
+        } else if (obs && !img.dataset.aryThumbObs) {
+          img.dataset.aryThumbObs = "1";
+          obs.observe(img);
         }
       });
     } catch (e) {}
@@ -1966,7 +2079,7 @@
     syncSideEpisodes();
     ensureTheaterButton();
     ensureDownloadButton();
-    log("Control Center v1.0.0 ready.");
+    log("Control Center v1.2.1 ready.");
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

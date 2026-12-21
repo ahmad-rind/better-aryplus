@@ -42,11 +42,13 @@ video.main-video {
 #gpt-slot-1,
 #gpt-slot-2,
 #gpt-slot-3,
+[id^="player-display-"],
 .detail-page-ad-container,
 .rmp-ad-container,
 [class*="rmp-ad-"],
 [id*="rmp-ad-"],
 .ad-container,
+video[title="Advertisement"],
 iframe[src*="doubleclick"],
 iframe[src*="googlesyndication"],
 iframe[src*="adtrafficquality"],
@@ -55,6 +57,7 @@ iframe[src*="criteo"],
 iframe[src*="recaptcha/api2/aframe"],
 iframe[name^="google_ads"],
 iframe[title="Advertisement"],
+iframe[title="3rd party ad content"],
 iframe[aria-label="Advertisement"],
 ins.adsbygoogle,
 .adsbygoogle,
@@ -75,15 +78,18 @@ div[id^="div-gpt-ad"],
 html.ary-allow-ads #gpt-slot-1,
 html.ary-allow-ads #gpt-slot-2,
 html.ary-allow-ads #gpt-slot-3,
+html.ary-allow-ads [id^="player-display-"],
 html.ary-allow-ads .detail-page-ad-container,
 html.ary-allow-ads .rmp-ad-container,
 html.ary-allow-ads [class*="rmp-ad-"],
 html.ary-allow-ads [id*="rmp-ad-"],
 html.ary-allow-ads .ad-container,
+html.ary-allow-ads video[title="Advertisement"],
 html.ary-allow-ads iframe[src*="doubleclick"],
 html.ary-allow-ads iframe[src*="googlesyndication"],
 html.ary-allow-ads iframe[name^="google_ads"],
 html.ary-allow-ads iframe[title="Advertisement"],
+html.ary-allow-ads iframe[title="3rd party ad content"],
 html.ary-allow-ads iframe[aria-label="Advertisement"],
 html.ary-allow-ads ins.adsbygoogle,
 html.ary-allow-ads .adsbygoogle,
@@ -163,7 +169,7 @@ html.ary-clean-empty [id*="push-notification"] {
 }
 
 /* Collapse homepage ad wrapper & watch-page ad timeline/sidebar clutter */
-html.ary-block-ads .mtb-8:has([id*="gpt-"], [id*="google_ads"], iframe[src*="doubleclick"], iframe[src*="googlesyndication"]) {
+html.ary-block-ads .mtb-8:has([id*="gpt-"], [id^="player-display-"], [id*="google_ads"], iframe[src*="doubleclick"], iframe[src*="googlesyndication"]) {
   display: none !important;
   height: 0 !important;
   margin: 0 !important;
@@ -173,10 +179,12 @@ html.ary-block-ads .ad-cue-markers,
 html.ary-hide-overlays .autoplay-unmute-pill {
   display: none !important;
 }
-html.ary-block-ads.ary-on-video .fix-title.col-lg-3:not(:has(img, video, a, button)) {
+html.ary-block-ads.ary-on-video .fix-title.col-lg-3:not(:has(img, video, a, button)),
+html.ary-block-ads.ary-on-video .fix-title.col-lg-3:has([id^="player-display-"], [id^="google_ads_"]):not(:has(a, button)) {
   display: none !important;
 }
-html.ary-block-ads.ary-on-video .row:has(> .fix-title.col-lg-3:not(:has(img, video, a, button))) > .col-lg-9 {
+html.ary-block-ads.ary-on-video .row:has(> .fix-title.col-lg-3:not(:has(img, video, a, button))) > .col-lg-9,
+html.ary-block-ads.ary-on-video .row:has(> .fix-title.col-lg-3:has([id^="player-display-"], [id^="google_ads_"]):not(:has(a, button))) > .col-lg-9 {
   flex: 0 0 100% !important;
   width: 100% !important;
   max-width: 100% !important;
@@ -240,10 +248,24 @@ html.ary-theater.ary-on-video video.main-video {
   max-height: 88vh !important;
 }
 
-/* Skip off-screen homepage section layout/paint until scrolled near (unless fastThumbnails is on) */
+/* Skip off-screen homepage section layout/paint until scrolled near */
 html:not(.ary-on-video):not(.ary-fast-thumbs) .main-sections {
   content-visibility: auto;
   contain-intrinsic-size: auto 260px;
+}
+
+/* Instant thumbnail rendering: skip shimmer animations, fade-ins, and layout thrash */
+html.ary-fast-thumbs:not(.ary-on-video) .main-card__image {
+  contain: layout paint;
+  background-color: #141418;
+}
+html.ary-fast-thumbs:not(.ary-on-video) .image-with-shimmer,
+html.ary-fast-thumbs:not(.ary-on-video) .image-with-shimmer::before,
+html.ary-fast-thumbs:not(.ary-on-video) .image-with-shimmer::after {
+  animation: none !important;
+}
+html.ary-fast-thumbs:not(.ary-on-video) .image-with-shimmer__image {
+  transition: none !important;
 }
 
 /* Watch-page player polish & balanced spacing below navbar */
@@ -614,7 +636,8 @@ html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-card-wrapp
 }
 html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-image,
 html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-gradient-blur-overlay,
-html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-icon-wrapper {
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-icon-wrapper,
+html.ary-text-episodes.ary-on-video .episodes-grid-container .control-play-icon {
   display: none !important;
 }
 html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-image-container {
@@ -659,6 +682,39 @@ html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-duration-t
   font-variant-numeric: tabular-nums !important;
   color: rgba(255, 255, 255, 0.62) !important;
   white-space: nowrap !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-progress-control-bar {
+  position: static !important;
+  inset: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: auto !important;
+  max-width: 58% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-progress-control-bar .control-time-text {
+  font-size: 11px !important;
+  font-variant-numeric: tabular-nums !important;
+  color: rgba(255, 255, 255, 0.68) !important;
+  margin: 0 !important;
+  white-space: nowrap !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-progress-control-bar .container-fluid {
+  min-width: 44px !important;
+  max-width: 72px !important;
+  margin: 0 !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-progress-control-bar .control-progress-bar {
+  height: 4px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  overflow: hidden !important;
+}
+html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-progress-control-bar .progress-bar {
+  background: #6BFE12 !important;
 }
 html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-card-new:hover .episode-image-container {
   background: rgba(255, 255, 255, 0.09) !important;
