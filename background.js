@@ -10,6 +10,7 @@ const DEFAULTS = {
   fastThumbnails: true,
   hideCategoryRows: false,
   hideTrending: false,
+  hideHeroBanner: false,
   hideFooter: false,
   hideCookieBanner: true,
   disableAnimations: false,
@@ -17,6 +18,7 @@ const DEFAULTS = {
   sideEpisodes: true,
   textEpisodes: true,
   rememberPlayer: true,
+  autoNextEpisode: false,
   keepDownloader: true,
   showDebugLogs: false,
 };
@@ -73,16 +75,11 @@ function boot() {
   });
 }
 
-chrome.runtime.onInstalled.addListener((details) => {
-  if (details && details.reason === "update") {
-    chrome.storage.local.get("settings", (r) => {
-      const S = merged(r.settings);
-      S.sideEpisodes = true;
-      chrome.storage.local.set({ settings: S }, () => applyRules(S));
-    });
-  } else {
-    boot();
-  }
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.local.get("settings", (r) => {
+    const S = merged(r.settings);
+    chrome.storage.local.set({ settings: S }, () => applyRules(S));
+  });
 });
 chrome.runtime.onStartup.addListener(boot);
 boot();
@@ -94,6 +91,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 const DL_MSG = "ary-control-v4";
 const OFFSCREEN_URL = chrome.runtime.getURL("offscreen.html");
 let creatingOffscreen = null;
+let offscreenCloseTimer = null;
 const activeBlobDownloads = new Map();
 const pendingBlobFilenames = new Map();
 
@@ -122,6 +120,10 @@ async function hasOffscreen() {
 }
 
 async function ensureOffscreen() {
+  if (offscreenCloseTimer) {
+    clearTimeout(offscreenCloseTimer);
+    offscreenCloseTimer = null;
+  }
   if (await hasOffscreen()) return;
   if (creatingOffscreen) {
     await creatingOffscreen;
@@ -137,6 +139,19 @@ async function ensureOffscreen() {
   } finally {
     creatingOffscreen = null;
   }
+}
+
+function scheduleOffscreenClose() {
+  if (offscreenCloseTimer) clearTimeout(offscreenCloseTimer);
+  offscreenCloseTimer = setTimeout(async () => {
+    offscreenCloseTimer = null;
+    if (bgDlState.busy || activeBlobDownloads.size > 0 || pendingBlobFilenames.size > 0) return;
+    try {
+      if (await hasOffscreen()) {
+        await chrome.offscreen.closeDocument();
+      }
+    } catch (e) {}
+  }, 15000);
 }
 
 function revokeBlobUrl(blobUrl) {
@@ -163,6 +178,7 @@ chrome.downloads.onChanged.addListener((delta) => {
     activeBlobDownloads.delete(delta.id);
     pendingBlobFilenames.delete(blobUrl);
     revokeBlobUrl(blobUrl);
+    scheduleOffscreenClose();
   }
 });
 
@@ -214,6 +230,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (bgDlState.status === "Saved" || (bgDlState.statusErr && bgDlState.status)) {
         const note = bgDlState.status + (bgDlState.title ? " (" + bgDlState.title.slice(0, 28) + ")" : "");
         chrome.storage.local.set({ lastDownload: note });
+      }
+      if (!bgDlState.busy) {
+        scheduleOffscreenClose();
+      } else if (offscreenCloseTimer) {
+        clearTimeout(offscreenCloseTimer);
+        offscreenCloseTimer = null;
       }
     }
     return;

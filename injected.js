@@ -18,6 +18,7 @@
     fastThumbnails: true,
     hideCategoryRows: false,
     hideTrending: false,
+    hideHeroBanner: false,
     hideFooter: false,
     hideCookieBanner: true,
     disableAnimations: false,
@@ -25,6 +26,7 @@
     sideEpisodes: true,
     textEpisodes: true,
     rememberPlayer: true,
+    autoNextEpisode: false,
     keepDownloader: true,
     showDebugLogs: false,
   };
@@ -48,12 +50,14 @@
   function clearExtensionUI() {
     const html = document.documentElement;
     [
-      "ary-no-anim", "ary-hide-rows", "ary-hide-trending", "ary-hide-footer",
-      "ary-hide-cookie", "ary-block-ads", "ary-hide-overlays", "ary-allow-ads",
+      "ary-enabled", "ary-no-anim", "ary-hide-rows", "ary-hide-trending", "ary-hide-hero",
+      "ary-hide-footer", "ary-hide-cookie", "ary-block-ads", "ary-hide-overlays", "ary-allow-ads",
       "ary-clean-empty", "ary-fast-fonts", "ary-fast-thumbs", "ary-stop-trailers",
       "ary-theater", "ary-side-episodes", "ary-text-episodes", "ary-on-video",
     ].forEach((cls) => html.classList.remove(cls));
-    document.querySelectorAll(".ary-theater-btn, .ary-dl-wrap, .ary-dl-toast").forEach((el) => el.remove());
+    document.querySelectorAll(".ary-theater-btn, .ary-dl-wrap, .ary-dl-toast, .ary-player-hud, .ary-ep-filter, .ary-autonext-bar").forEach((el) => el.remove());
+    document.querySelectorAll(".ary-ep-hidden").forEach((el) => el.classList.remove("ary-ep-hidden"));
+    if (typeof clearAutoNext === "function") clearAutoNext();
     if (typeof sideResizeObs !== "undefined" && sideResizeObs) {
       sideResizeObs.disconnect();
       sideObservedEl = null;
@@ -70,9 +74,11 @@
       return;
     }
     const html = document.documentElement;
+    html.classList.add("ary-enabled");
     html.classList.toggle("ary-no-anim", !!S.disableAnimations);
     html.classList.toggle("ary-hide-rows", !!S.hideCategoryRows);
     html.classList.toggle("ary-hide-trending", !!S.hideTrending);
+    html.classList.toggle("ary-hide-hero", !!S.hideHeroBanner);
     html.classList.toggle("ary-hide-footer", !!S.hideFooter);
     html.classList.toggle("ary-hide-cookie", !!S.hideCookieBanner);
     html.classList.toggle("ary-block-ads", !!S.blockAds);
@@ -96,38 +102,64 @@
     }
     syncHtmlClasses();
     if (typeof markSections === "function") markSections();
+    if (typeof addCardTooltips === "function") addCardTooltips();
     if (S.stopHeroVideo && typeof stopHeroVideos === "function") stopHeroVideos();
     if (!S.keepDownloader) {
       document.querySelectorAll(".ary-dl-wrap, .ary-dl-toast").forEach((el) => el.remove());
     } else if (typeof ensureDownloadButton === "function") {
       ensureDownloadButton();
     }
+    if (!S.autoNextEpisode && typeof clearAutoNext === "function") clearAutoNext();
+    else if (S.autoNextEpisode && dlOnVideoPage() && typeof checkVideoAutoNext === "function") checkVideoAutoNext();
     if (typeof ensureTheaterButton === "function") ensureTheaterButton();
     if (typeof syncSideEpisodes === "function") syncSideEpisodes();
+    if (typeof ensureEpisodeFilter === "function") ensureEpisodeFilter();
     if (S.fastThumbnails && typeof boostThumbnails === "function") boostThumbnails();
   }
 
-  // Section marking (from the v6 reference implementation): the home
-  // page renders every rail as .main-sections; trending/popular rails
-  // are tagged so the CSS can hide them separately from category rows.
+  // Section marking: inspect only rail headers (not card titles) and tag
+  // Continue Watching & Live Event separately so Hide Category Rows preserves them.
   const TRENDING_RE = /trending|most popular|top\s*10|popular in your region/i;
+  const CONTINUE_RE = /continue watching/i;
+  const LIVE_RAIL_RE = /^live\b|live event/i;
 
   function markSections() {
     if (!document.body) return;
     try {
       document.querySelectorAll(".main-sections, .streamit-block, .upcomimg-block").forEach((el) => {
-        const heads = el.querySelectorAll("h1, h2, h3, h4, h5, h6, [class*='title'], .iq-main-header");
-        let trending = false;
+        if (el.querySelector(".CWatching")) {
+          if (el.getAttribute("data-ary-rail") !== "continue-watching") {
+            el.setAttribute("data-ary-rail", "continue-watching");
+          }
+          return;
+        }
+        const heads = el.querySelectorAll(".section-title .main-title, .section-title h5, .homepageh5, .iq-main-header");
+        let val = "";
         let hasText = false;
         heads.forEach((h) => {
           const txt = (h.textContent || "").trim();
           if (!txt) return;
           hasText = true;
-          if (TRENDING_RE.test(txt)) trending = true;
+          if (CONTINUE_RE.test(txt)) val = "continue-watching";
+          else if (!val && LIVE_RAIL_RE.test(txt)) val = "live";
+          else if (!val && TRENDING_RE.test(txt)) val = "trending";
         });
         if (!hasText) return;
-        const val = trending ? "trending" : "row";
+        if (!val) val = "row";
         if (el.getAttribute("data-ary-rail") !== val) el.setAttribute("data-ary-rail", val);
+      });
+    } catch (e) {}
+  }
+
+  function addCardTooltips() {
+    if (!S.extensionEnabled || !document.body) return;
+    try {
+      document.querySelectorAll(".main-card").forEach((card) => {
+        const titleEl = card.querySelector(".main-card__title");
+        if (!titleEl || titleEl.getAttribute("title")) return;
+        const img = card.querySelector("img[alt]");
+        const full = img && img.getAttribute("alt") ? img.getAttribute("alt").trim() : "";
+        if (full) titleEl.setAttribute("title", full);
       });
     } catch (e) {}
   }
@@ -135,6 +167,16 @@
   function installSectionWatcher() {
     markSections();
     let pending = false;
+    let thumbRaf = 0;
+    const scheduleThumbBoost = () => {
+      if (thumbRaf || !S.extensionEnabled || !S.fastThumbnails || dlOnVideoPage()) return;
+      thumbRaf = (W.requestAnimationFrame || ((fn) => setTimeout(fn, 16)))(() => {
+        thumbRaf = 0;
+        if (S.extensionEnabled && S.fastThumbnails && !dlOnVideoPage() && typeof boostThumbnails === "function") {
+          boostThumbnails();
+        }
+      });
+    };
     try {
       const observer = new MutationObserver((mutations) => {
         if (location.href !== dl.url && typeof handleSpaNav === "function") handleSpaNav();
@@ -146,6 +188,14 @@
             if (n && n.nodeType === 1) stripEpisodeThumbs(n);
           }));
         }
+        if (S.extensionEnabled && S.fastThumbnails && !dlOnVideoPage()) {
+          for (let i = 0; i < mutations.length; i++) {
+            if (mutations[i].addedNodes && mutations[i].addedNodes.length) {
+              scheduleThumbBoost();
+              break;
+            }
+          }
+        }
         if (pending) return;
         pending = true;
         setTimeout(() => {
@@ -153,11 +203,13 @@
           if (!S.extensionEnabled) return;
           document.documentElement.classList.toggle("ary-on-video", /^\/video\//.test(location.pathname));
           markSections();
+          addCardTooltips();
           if (S.stopHeroVideo) stopHeroVideos();
           if (S.cleanEmpty) dedupeStyles();
           if (S.textEpisodes && dlOnVideoPage()) stripEpisodeThumbs();
           if (S.fastThumbnails && typeof boostThumbnails === "function") boostThumbnails();
           syncSideEpisodes();
+          if (typeof ensureEpisodeFilter === "function") ensureEpisodeFilter();
           if (typeof ensureTheaterButton === "function") ensureTheaterButton();
           if (typeof ensureDownloadButton === "function") ensureDownloadButton();
         }, 250);
@@ -295,6 +347,17 @@
     if (typeof self.onload === "function") { try { self.onload(); } catch (e) {} }
   }
 
+  function isHomeTrailerManifest(url) {
+    return S.extensionEnabled && S.stopHeroVideo && (location.pathname === "/" || location.pathname === "/home") && dlLooksM3u8(url);
+  }
+
+  function isCatalogApiUrl(url) {
+    const u = String(url || "");
+    if (!/be\.aryplus\.tv\/api\//i.test(u)) return false;
+    if (/\/cdn\/(?:ep|pg)\//i.test(u) || /\/ad-experience|\/loyalty\//i.test(u)) return false;
+    return true;
+  }
+
   function installNetworkHooks() {
     try {
       const origFetch = W.fetch;
@@ -303,6 +366,13 @@
         const wrapped = function (input, init) {
           let url = (typeof input === "string") ? input : (input && input.url) || "";
           dlNoteUrl(url);
+          if (isHomeTrailerManifest(url)) {
+            return Promise.resolve(new W.Response("#EXTM3U\n#EXT-X-ENDLIST\n", {
+              status: 200,
+              statusText: "OK",
+              headers: { "Content-Type": "application/vnd.apple.mpegurl" },
+            }));
+          }
           if (S.extensionEnabled && isEpisodePgUrl(url)) {
             return fetchAllEpisodePages(url, init);
           }
@@ -326,7 +396,18 @@
               }
             });
           }
-          return origFetch.call(this, input, init);
+          const reqPromise = origFetch.call(this, input, init);
+          if (S.extensionEnabled && S.fastThumbnails && !dlOnVideoPage() && isCatalogApiUrl(url)) {
+            reqPromise.then((res) => {
+              if (!res || !res.ok) return;
+              const ct = (res.headers && res.headers.get && res.headers.get("content-type")) || "";
+              if (ct && !/json/i.test(ct)) return;
+              res.clone().json().then((data) => {
+                if (typeof prewarmApiImages === "function") prewarmApiImages(data);
+              }).catch(() => {});
+            }).catch(() => {});
+          }
+          return reqPromise;
         };
         wrapped.__aryWrapped = true;
         W.fetch = wrapped;
@@ -361,6 +442,11 @@
         XHR.prototype.__aryOpen = true;
         XHR.prototype.send = function (body) {
           const url = this.__aryAdUrl || "";
+          if (isHomeTrailerManifest(url)) {
+            const self = this;
+            setTimeout(() => sendSyntheticXhr(self, url, "#EXTM3U\n#EXT-X-ENDLIST\n"), 0);
+            return undefined;
+          }
           if (isAdUrl(url)) {
             const self = this;
             const text = payloadFor(url);
@@ -384,6 +470,19 @@
               try { origSend.call(self, body); } catch (e) {}
             });
             return undefined;
+          }
+          if (S.extensionEnabled && S.fastThumbnails && !dlOnVideoPage() && isCatalogApiUrl(url)) {
+            this.addEventListener("load", () => {
+              try {
+                if (this.status !== 200) return;
+                const data = this.responseType === "json"
+                  ? this.response
+                  : (typeof this.responseText === "string" && this.responseText.trim().startsWith("{") || typeof this.responseText === "string" && this.responseText.trim().startsWith("[")
+                    ? JSON.parse(this.responseText)
+                    : null);
+                if (data && typeof prewarmApiImages === "function") prewarmApiImages(data);
+              } catch (e) {}
+            }, { once: true });
           }
           if (S.extensionEnabled && S.blockAds && isEpisodeApiUrl(url)) {
             const self = this;
@@ -729,13 +828,19 @@
         controlledMessage: { isDisplayed: () => false },
       };
     } catch (e) {}
-    // Statcounter config stubs only while telemetry blocking is on.
-    if (S.blockTelemetry) ["sc_project", "sc_invisible", "sc_security"].forEach((k) => {
+    // Statcounter config stubs respect live telemetry toggle.
+    ["sc_project", "sc_invisible", "sc_security"].forEach((k) => {
       try {
+        let rawVal = W[k];
         Object.defineProperty(W, k, {
           configurable: true,
-          get: () => (k === "sc_invisible" ? 1 : (k === "sc_project" ? 0 : "")),
-          set() {},
+          get: () => {
+            if (S.extensionEnabled && S.blockTelemetry) {
+              return k === "sc_invisible" ? 1 : (k === "sc_project" ? 0 : "");
+            }
+            return rawVal;
+          },
+          set(v) { rawVal = v; },
         });
       } catch (e) {}
     });
@@ -766,10 +871,14 @@
         }
       }, true);
       const stubAdScriptNode = (node) => {
-        if (!S.extensionEnabled || !S.blockAds) return;
+        if (!S.extensionEnabled) return;
         if (!node || node.tagName !== "SCRIPT") return;
         const src = node.src || (node.getAttribute && node.getAttribute("src")) || "";
-        if (!AD_SCRIPT_RE.test(src)) return;
+        if (!src) return;
+        const matchAd = S.blockAds && AD_SCRIPT_RE.test(src);
+        const matchTracker = S.blockTrackers && TRACKER_RE.test(src);
+        const matchTelemetry = S.blockTelemetry && TELEMETRY_RE.test(src);
+        if (!matchAd && !matchTracker && !matchTelemetry) return;
         try {
           node.removeAttribute("src");
           node.type = "text/plain";
@@ -876,7 +985,8 @@
   function resumeVideos() {
     try {
       document.querySelectorAll("video").forEach((v) => {
-        if (isAdVideo(v)) return;
+        if (isAdVideo(v) || v.ended) return;
+        if (autoNextTimer && isMainPlayerVideo(v)) return;
         if (v.paused && v.currentTime > 0) {
           const p = v.play();
           if (p && p.catch) p.catch(() => {});
@@ -952,7 +1062,7 @@
   }
 
   function continuousSanitize() {
-    if (!S.extensionEnabled) return;
+    if (!S.extensionEnabled || document.hidden) return;
     if (!S.blockAds && !S.hideAdOverlays) return;
     try {
       if (S.hideAdOverlays) {
@@ -973,16 +1083,16 @@
 
   function installModalWatcher() {
     const scan = (node) => {
-      if (!node || node.nodeType !== 1 || !S.blockAds || !S.hideAdOverlays) return;
+      if (!node || node.nodeType !== 1 || !S.extensionEnabled || !S.blockAds || !S.hideAdOverlays) return;
       handlePossibleModal(node);
-      if (node.querySelectorAll && node.children && node.children.length) {
+      if (node.querySelectorAll && node.children && node.children.length && MODAL_TEXT_RE.test(node.textContent || "")) {
         node.querySelectorAll("div").forEach((d) => {
           if (d.children.length && MODAL_TEXT_RE.test(d.textContent || "")) handlePossibleModal(d);
         });
       }
     };
     const observer = new MutationObserver((mutations) => {
-      if (!S.blockAds || !S.hideAdOverlays) return;
+      if (!S.extensionEnabled || !S.blockAds || !S.hideAdOverlays) return;
       mutations.forEach((m) => m.addedNodes.forEach(scan));
     });
     const start = () => {
@@ -1035,29 +1145,17 @@
     dlLoadMaster(full);
   }
 
+  function escHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[c]));
+  }
+
   async function dlFetchText(url) {
     const f = rawFetch || W.fetch;
     const r = await f(url, { credentials: "omit" });
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.text();
-  }
-
-  async function dlFetchBuf(url, ctrl, retries = 2) {
-    const f = rawFetch || W.fetch;
-    let lastErr;
-    for (let attempt = 0; attempt <= retries; attempt++) {
-      if (ctrl && ctrl.signal && ctrl.signal.aborted) throw new Error("Cancelled.");
-      try {
-        const r = await f(url, { credentials: "omit", signal: ctrl ? ctrl.signal : undefined });
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return new Uint8Array(await r.arrayBuffer());
-      } catch (e) {
-        lastErr = e;
-        if (ctrl && ctrl.signal && ctrl.signal.aborted) throw e;
-        if (attempt < retries) await new Promise((res) => setTimeout(res, 300 * (attempt + 1)));
-      }
-    }
-    throw lastErr;
   }
 
   function dlParseVariants(text, baseUrl) {
@@ -1086,21 +1184,6 @@
     return out.sort((a, b) => b.height - a.height || b.bandwidth - a.bandwidth);
   }
 
-  function dlParseMedia(text, baseUrl) {
-    if (/#EXT-X-KEY:[^\n]*METHOD=(?!NONE)/i.test(text)) {
-      throw new Error("Encrypted stream — cannot download.");
-    }
-    let initUrl = "";
-    const map = /#EXT-X-MAP:URI="([^"]+)"/i.exec(text);
-    if (map) initUrl = dlResolve(map[1], baseUrl);
-    const segments = [];
-    text.split(/\r?\n/).forEach((raw) => {
-      const line = raw.trim();
-      if (line && !line.startsWith("#")) segments.push(dlResolve(line, baseUrl));
-    });
-    return { initUrl, segments };
-  }
-
   // One entry per quality: the same resolution can appear several
   // times (multiple bitrates, or the same rendition found through
   // more than one master playlist). Keep the highest bitrate.
@@ -1114,39 +1197,44 @@
     return Array.from(byKey.values()).sort((a, b) => b.height - a.height || b.bandwidth - a.bandwidth);
   }
 
-  async function dlEstimateSizes(variants) {
-    let duration = 0;
-    for (const v of variants) {
-      if (!v.bandwidth || v.estBytes) continue;
-      if (!duration) {
-        try {
-          let text = await dlFetchText(v.url);
-          const nested = dlParseVariants(text, v.url);
-          if (nested.length) text = await dlFetchText(nested[0].url);
-          text.split(/\r?\n/).forEach((l) => {
-            const m = /^#EXTINF:([\d.]+)/.exec(l.trim());
-            if (m) duration += +m[1];
-          });
-        } catch (e) { break; }
+  async function dlCheckLiveStream(variants) {
+    if (!variants || !variants.length) return;
+    try {
+      const v = variants[0];
+      let text = await dlFetchText(v.url);
+      const nested = dlParseVariants(text, v.url);
+      if (nested.length) text = await dlFetchText(nested[0].url);
+      if (!/#EXT-X-ENDLIST\b/i.test(text)) {
+        dl.variants = [];
+        dlStatus("Live stream — cannot download.", true);
+        const openPop = document.querySelector(".ary-dl-popover");
+        if (openPop && typeof renderDlPopover === "function") renderDlPopover(openPop);
       }
-      if (duration > 0) v.estBytes = Math.round(v.bandwidth / 8 * duration);
-    }
+    } catch (e) {}
   }
 
   async function dlLoadMaster(url) {
     dlStatus("Reading qualities…");
     try {
       const text = await dlFetchText(url);
+      const hasSeparateAudio = /#EXT-X-MEDIA:[^\n]*TYPE=AUDIO[^\n]*URI=/i.test(text);
       const found = dlParseVariants(text, url);
       if (found.length) {
         const known = new Set(dl.variants.map((v) => v.url));
         found.forEach((v) => { if (!known.has(v.url)) dl.variants.push(v); });
         dl.variants = dlDedupeVariants(dl.variants);
-        dlStatus("Ready");
-        dlEstimateSizes(dl.variants).catch(() => {});
-      } else if (!dl.variants.length) {
-        dl.variants = [{ label: "Original", detail: "single quality", height: 0, width: 0, bandwidth: 0, url }];
-        dlStatus("Ready");
+        dlStatus(hasSeparateAudio ? "Ready (separate audio track)" : "Ready");
+        dlCheckLiveStream(dl.variants).catch(() => {});
+      } else {
+        if (!/#EXT-X-ENDLIST\b/i.test(text)) {
+          dl.variants = [];
+          dlStatus("Live stream — cannot download.", true);
+          return;
+        }
+        if (!dl.variants.length) {
+          dl.variants = [{ label: "Original", detail: "single quality", height: 0, width: 0, bandwidth: 0, url }];
+          dlStatus("Ready");
+        }
       }
     } catch (e) {
       dlStatus("Playlist error: " + e.message, true);
@@ -1351,13 +1439,6 @@
     dl.state.err = !!isErr;
   }
 
-  function dlProgress(frac, label) {
-    dl.state.progress = frac;
-    if (label) dlStatus(label);
-  }
-
-  function dlCancelBtn() {}
-
   function dlPublicState() {
     const useBg = bgState && (bgState.busy || bgState.progress === 1 || bgState.statusErr);
     return {
@@ -1372,7 +1453,7 @@
       total: useBg ? (bgState.total || 0) : dl.state.total,
       rate: useBg ? (bgState.rate || 0) : dl.state.rate,
       eta: dl.state.eta || 0,
-      variants: dl.variants.map((v) => ({ label: v.label, detail: v.detail, estBytes: v.estBytes || 0, url: v.url })),
+      variants: dl.variants.map((v) => ({ label: v.label, detail: v.detail, url: v.url })),
     };
   }
 
@@ -1415,6 +1496,10 @@
     dl.variants = [];
     dl.masters.clear();
     dl.state = { msg: "Press Play on the video.", err: false, progress: -1, bytes: 0, total: 0, rate: 0, eta: 0 };
+    heroPreloaded = false;
+    apiPrewarmedCount = 0;
+    autoNextDismissedPath = "";
+    if (typeof clearAutoNext === "function") clearAutoNext();
     if (typeof sideResizeObs !== "undefined" && sideResizeObs) {
       sideResizeObs.disconnect();
       sideObservedEl = null;
@@ -1428,9 +1513,12 @@
       if (!S.extensionEnabled) return;
       applySettings();
       markSections();
+      addCardTooltips();
       if (S.stopHeroVideo) stopHeroVideos();
       if (S.textEpisodes && dlOnVideoPage()) stripEpisodeThumbs();
+      if (S.fastThumbnails && typeof boostThumbnails === "function") boostThumbnails();
       syncSideEpisodes();
+      if (typeof ensureEpisodeFilter === "function") ensureEpisodeFilter();
       ensureTheaterButton();
       ensureDownloadButton();
       if (S.keepDownloader && dlOnVideoPage()) dlScan();
@@ -1571,7 +1659,7 @@
         listEl.dataset.sig = sig;
         listEl.innerHTML = st.variants.map((v, i) =>
           '<div class="ary-dl-pop-row">' +
-            '<span class="ary-dl-pop-q">' + v.label + "</span>" +
+            '<span class="ary-dl-pop-q">' + escHtml(v.label) + "</span>" +
             '<button type="button" class="ary-dl-pop-btn" data-dl-idx="' + i + '"' + (st.busy ? " disabled" : "") + ">Download</button>" +
           "</div>"
         ).join("");
@@ -1780,17 +1868,22 @@
       if (styles.length === lastStyleCount) return;
       const seen = new Set();
       styles.forEach((st) => {
+        if (st.dataset.aryDeduped === "1") {
+          st.disabled = true;
+          return;
+        }
         const txt = (st.textContent || "").trim();
         if (txt.length < 120) return;
         const sig = hashText(txt);
         if (seen.has(sig)) {
+          // Disable in place (never remove) so React reconciliation stays intact on SPA navigation.
           st.disabled = true;
-          st.remove();
+          st.dataset.aryDeduped = "1";
         } else {
           seen.add(sig);
         }
       });
-      lastStyleCount = document.querySelectorAll("style").length;
+      lastStyleCount = styles.length;
     } catch (e) {}
   }
 
@@ -1813,8 +1906,16 @@
 
   function suppressPushPrompt() {
     try {
-      if ((S.blockTelemetry || S.cleanEmpty) && W.Notification && typeof W.Notification.requestPermission === "function") {
-        W.Notification.requestPermission = () => Promise.resolve("denied");
+      if (W.Notification && typeof W.Notification.requestPermission === "function" && !W.Notification.requestPermission.__aryWrapped) {
+        const origReq = W.Notification.requestPermission.bind(W.Notification);
+        const wrapped = function (...args) {
+          if (S.extensionEnabled && (S.blockTelemetry || S.cleanEmpty)) {
+            return Promise.resolve("denied");
+          }
+          return origReq(...args);
+        };
+        wrapped.__aryWrapped = true;
+        W.Notification.requestPermission = wrapped;
       }
     } catch (e) {}
   }
@@ -1850,71 +1951,168 @@
   }
   addPreconnects();
 
+  const IMG_CDN_HOST = "images.aryplus.tv";
+  const IMG_CDN_ORIGIN = "https://" + IMG_CDN_HOST + "/";
+  const isAryImageUrl = (u) => typeof u === "string" && u.toLowerCase().startsWith(IMG_CDN_ORIGIN);
   const warmedThumbs = new Set();
-  let heroPreloaded = false;
-  let thumbObserver = null;
+  const preloadedImgLinks = new Set();
+  var heroPreloaded = false;
+  var apiPrewarmedCount = 0;
+  var thumbObserver = null;
 
-  function preloadHeroImage() {
-    if (heroPreloaded || !S.extensionEnabled || !S.fastThumbnails || dlOnVideoPage()) return;
+  function addImagePreload(href, priority) {
+    if (!href || preloadedImgLinks.has(href) || !isAryImageUrl(href)) return;
     const parent = document.head || document.documentElement;
     if (!parent) return;
+    preloadedImgLinks.add(href);
     try {
-      const isDesktop = (W.innerWidth || 1280) >= 768;
-      let href = "";
-      if (isDesktop) {
-        const srcEl = document.querySelector('.movie-banner picture source[media*="768px"][srcset]');
-        if (srcEl) {
-          href = (srcEl.getAttribute("srcset") || "").trim().split(/\s+/)[0] || "";
-        }
-      }
-      if (!href) {
-        const imgEl = document.querySelector(".movie-banner img[src]");
-        if (imgEl) href = imgEl.getAttribute("src") || "";
-      }
-      if (!href || !/^https:\/\/images\.aryplus\.tv\//i.test(href)) return;
-      heroPreloaded = true;
       if (!parent.querySelector('link[rel="preload"][as="image"][href="' + href + '"]')) {
         const link = document.createElement("link");
         link.rel = "preload";
         link.as = "image";
         link.href = href;
-        link.setAttribute("fetchpriority", "high");
+        if (priority) link.setAttribute("fetchpriority", priority);
         parent.appendChild(link);
       }
     } catch (e) {}
   }
 
-  function warmThumbUrl(url) {
+  function warmThumbUrl(url, priority) {
     if (!S.extensionEnabled || !S.fastThumbnails || !url || warmedThumbs.has(url)) return;
-    if (warmedThumbs.size > 400) return;
-    if (!/^https:\/\/images\.aryplus\.tv\//i.test(url)) return;
+    if (warmedThumbs.size > 400 || !isAryImageUrl(url)) return;
     warmedThumbs.add(url);
     try {
       const im = new Image();
       im.decoding = "async";
+      if (priority) im.fetchPriority = priority;
       im.src = url;
       if (typeof im.decode === "function") im.decode().catch(() => {});
+    } catch (e) {}
+  }
+
+  function normalizeAryImageUrl(raw, isDesktop) {
+    if (typeof raw !== "string") return "";
+    let s = raw.trim();
+    if (!s) return "";
+    if (isAryImageUrl(s)) {
+      if (isDesktop && /\/mobile\//i.test(s)) return "";
+      if (!isDesktop && /\/slider\//i.test(s)) return "";
+      if (/\/slider\//i.test(s) && !s.includes("?")) s += "?format=webp";
+      return s;
+    }
+    if (/^(?:poster|slider|logo|big|mobile)\/[^\s"'<>]+\.(?:webp|jpe?g|png)(?:\?[^\s"'<>]*)?$/i.test(s)) {
+      if (isDesktop && /^mobile\//i.test(s)) return "";
+      if (!isDesktop && /^slider\//i.test(s)) return "";
+      let full = IMG_CDN_ORIGIN + s;
+      if (/^slider\//i.test(s) && !full.includes("?")) full += "?format=webp";
+      return full;
+    }
+    return "";
+  }
+
+  function prewarmApiImages(data) {
+    if (!S.extensionEnabled || !S.fastThumbnails || dlOnVideoPage() || !data) return;
+    if (apiPrewarmedCount >= 24) return;
+    const isDesktop = (W.innerWidth || 1280) >= 768;
+    const found = [];
+    const seen = new Set();
+    const walk = (node, depth) => {
+      if (!node || depth > 6 || found.length >= 24) return;
+      if (typeof node === "string") {
+        const u = normalizeAryImageUrl(node, isDesktop);
+        if (u && !seen.has(u) && !warmedThumbs.has(u)) {
+          seen.add(u);
+          found.push(u);
+        }
+        return;
+      }
+      if (Array.isArray(node)) {
+        const cap = Math.min(node.length, 16);
+        for (let i = 0; i < cap && found.length < 24; i++) walk(node[i], depth + 1);
+        return;
+      }
+      if (typeof node === "object") {
+        const keys = Object.keys(node);
+        for (let i = 0; i < keys.length && found.length < 24; i++) {
+          const k = keys[i];
+          const v = node[k];
+          if (typeof v === "string") {
+            if (/(?:image|poster|cover|logo|thumb|banner|slider|big)/i.test(k) || isAryImageUrl(v)) {
+              walk(v, depth + 1);
+            }
+          } else if (v && typeof v === "object") {
+            walk(v, depth + 1);
+          }
+        }
+      }
+    };
+    try {
+      walk(data, 0);
+      for (let i = 0; i < found.length && apiPrewarmedCount < 24; i++) {
+        const u = found[i];
+        const prio = apiPrewarmedCount < 8 ? "high" : "auto";
+        if (apiPrewarmedCount < 4) addImagePreload(u, "high");
+        else warmThumbUrl(u, prio);
+        apiPrewarmedCount++;
+      }
+    } catch (e) {}
+  }
+
+  function preloadHeroImage() {
+    if (heroPreloaded || !S.extensionEnabled || !S.fastThumbnails || dlOnVideoPage()) return;
+    try {
+      const isDesktop = (W.innerWidth || 1280) >= 768;
+      const heroRoot = document.querySelector("#home-banner-slider .swiper-slide-active, #home-banner-slider .swiper-slide, .movie-banner");
+      if (!heroRoot) return;
+      let href = "";
+      const mediaNeedle = isDesktop ? "min-width" : "max-width";
+      const srcEl = heroRoot.querySelector('picture source[media*="' + mediaNeedle + '"][srcset]')
+        || heroRoot.querySelector("picture source[srcset]");
+      if (srcEl) {
+        href = (srcEl.getAttribute("srcset") || "").trim().split(/\s+/)[0] || "";
+      }
+      if (!href) {
+        const imgEl = heroRoot.querySelector("img[src]");
+        if (imgEl) href = imgEl.getAttribute("src") || "";
+      }
+      if (!isAryImageUrl(href)) return;
+      heroPreloaded = true;
+      addImagePreload(href, "high");
+      const logoImg = heroRoot.querySelector(".sliderLogoDiv img[src]");
+      if (logoImg) {
+        const logoHref = logoImg.getAttribute("src") || "";
+        if (isAryImageUrl(logoHref)) addImagePreload(logoHref, "high");
+      }
     } catch (e) {}
   }
 
   function promoteImg(img, priority) {
     if (!img || !S.extensionEnabled || !S.fastThumbnails) return;
     const src = img.getAttribute("src") || img.dataset.src || "";
-    if (!src || !/images\.aryplus\.tv/i.test(src)) return;
+    if (!src || src.toLowerCase().indexOf(IMG_CDN_HOST) === -1) return;
     if (img.loading === "lazy") img.loading = "eager";
     if (img.decoding !== "async" && priority !== "hero") img.decoding = "async";
     if (priority === "hero") {
       img.decoding = "sync";
       img.setAttribute("fetchpriority", "high");
     } else if (priority === "high") {
-      if (!img.getAttribute("fetchpriority")) img.setAttribute("fetchpriority", "high");
+      img.setAttribute("fetchpriority", "high");
     } else if (!img.getAttribute("fetchpriority")) {
       img.setAttribute("fetchpriority", "low");
     }
-    if (img.complete && img.naturalWidth > 0 && typeof img.decode === "function") {
-      img.decode().catch(() => {});
-    } else {
-      warmThumbUrl(src);
+    if (img.complete && img.naturalWidth > 0) {
+      if (img.style && img.style.opacity === "0") img.style.opacity = "1";
+      if (typeof img.decode === "function") img.decode().catch(() => {});
+      return;
+    }
+    // Avoid double-downloading <picture> fallback src when <source> carries ?format=webp.
+    if (img.closest && img.closest("picture")) {
+      const cur = img.currentSrc || "";
+      if (cur && cur !== src) warmThumbUrl(cur, priority === "hero" || priority === "high" ? "high" : "low");
+      return;
+    }
+    if (priority === "high" || priority === "hero") {
+      warmThumbUrl(src, "high");
     }
   }
 
@@ -1926,11 +2124,11 @@
         if (!entry.isIntersecting) return;
         const img = entry.target;
         thumbObserver.unobserve(img);
-        const top = entry.boundingClientRect ? entry.boundingClientRect.top : 9999;
-        const nearFold = top < (W.innerHeight || 900) * 1.2;
+        const r = entry.boundingClientRect;
+        const nearFold = r && r.top < (W.innerHeight || 900) * 1.2 && r.left < (W.innerWidth || 1280) + 320;
         promoteImg(img, nearFold ? "high" : "low");
       });
-    }, { rootMargin: "900px 0px 1400px 0px", threshold: 0 });
+    }, { rootMargin: "600px 450px 1200px 450px", threshold: 0 });
     return thumbObserver;
   }
 
@@ -1938,21 +2136,31 @@
     if (!S.extensionEnabled || !S.fastThumbnails || dlOnVideoPage()) return;
     try {
       preloadHeroImage();
-      const foldLimit = (W.innerHeight || 900) * 1.2;
+      const vw = W.innerWidth || 1280;
+      const foldLimit = (W.innerHeight || 900) * 1.25;
       const obs = ensureThumbObserver();
       document.querySelectorAll("img").forEach((img) => {
         if (img.closest && img.closest(".episodes-grid-container")) return;
         const src = img.getAttribute("src") || img.dataset.src || "";
         if (!src) return;
         if (img.decoding !== "async") img.decoding = "async";
-        if (!/images\.aryplus\.tv/i.test(src)) return;
-        if (img.closest && img.closest(".movie-banner")) {
+        if (src.toLowerCase().indexOf(IMG_CDN_HOST) === -1) return;
+        if (img.complete && img.naturalWidth > 0 && img.style && img.style.opacity === "0") {
+          img.style.opacity = "1";
+        }
+        if (img.closest && (img.closest("#home-banner-slider .swiper-slide-active") || img.closest(".movie-banner"))) {
           promoteImg(img, "hero");
           return;
         }
+        if (img.closest && img.closest("#home-banner-slider .swiper-slide:not(.swiper-slide-active)")) {
+          return;
+        }
+        const hiddenSlide = img.closest && img.closest('.slick-slide[aria-hidden="true"]');
         const rect = img.getBoundingClientRect();
-        const nearFold = rect.width > 0 && rect.height > 0 && rect.top < foldLimit && rect.bottom > -200;
-        if (nearFold) {
+        const inView = !hiddenSlide && rect.width > 0 && rect.height > 0 &&
+          rect.top < foldLimit && rect.bottom > -200 &&
+          rect.left < vw + 320 && rect.right > -120;
+        if (inView) {
           promoteImg(img, "high");
         } else if (obs && !img.dataset.aryThumbObs) {
           img.dataset.aryThumbObs = "1";
@@ -1963,7 +2171,9 @@
   }
 
   function forceInstantPlay(v) {
-    if (!v || !dlOnVideoPage() || v.dataset.aryUserPaused === "1") return;
+    if (!v || !dlOnVideoPage() || v.dataset.aryUserPaused === "1" || v.ended) return;
+    if (autoNextTimer || autoNextDismissedPath === location.pathname) return;
+    if (isFinite(v.duration) && v.duration > 5 && v.currentTime >= v.duration - 1.5) return;
     try {
       if (v.preload !== "auto") v.preload = "auto";
       if (!v.autoplay) v.autoplay = true;
@@ -1982,7 +2192,294 @@
     } catch (e) {}
   }
 
+  function getPlayerHost() {
+    if (document.fullscreenElement) return document.fullscreenElement;
+    const host = (
+      document.querySelector(".netflix-player") ||
+      document.querySelector(".rmp-container") ||
+      document.querySelector(".shaka-player-container") ||
+      document.querySelector(".video-player-container") ||
+      document.querySelector(".player")
+    );
+    if (host) {
+      try {
+        if (W.getComputedStyle(host).position === "static") host.style.position = "relative";
+      } catch (e) {}
+    }
+    return host;
+  }
+
+  let hudTimer = null;
+  function showPlayerHud(text) {
+    if (!S.extensionEnabled || !dlOnVideoPage() || !text) return;
+    try {
+      const host = getPlayerHost();
+      if (!host) return;
+      let hud = host.querySelector(".ary-player-hud");
+      if (!hud) {
+        hud = document.createElement("div");
+        hud.className = "ary-player-hud";
+        host.appendChild(hud);
+      }
+      hud.textContent = text;
+      hud.classList.add("show");
+      if (hudTimer) clearTimeout(hudTimer);
+      hudTimer = setTimeout(() => {
+        hudTimer = null;
+        if (hud && hud.isConnected) hud.classList.remove("show");
+      }, 950);
+    } catch (e) {}
+  }
+
+  function normEpPath(p) {
+    return String(p || "").replace(/\/+$/, "").toLowerCase();
+  }
+
+  function parseEpisodeNumber(card) {
+    if (!card) return null;
+    const tEl = card.querySelector(".episode-number-text-bottom") || card;
+    const txt = (tEl.textContent || "").replace(/\b\d+:\d+(?::\d+)?\b/g, " ").trim();
+    const m = /\b(?:ep(?:isode)?\.?\s*)(\d+)\b/i.exec(txt) || /\b(\d+)\s*ep(?:isode)?\b/i.exec(txt) || /\b(\d+)\b/.exec(txt);
+    return m ? parseInt(m[1], 10) : null;
+  }
+
+  function findAdjacentEpisodeLink(dir) {
+    let cards = Array.from(document.querySelectorAll(".episodes-grid-container .episode-card-new"));
+    if (!cards.length) {
+      cards = Array.from(document.querySelectorAll('.episodes-grid-container a[href*="/video/"]'));
+    }
+    if (!cards.length) return null;
+    const curPath = normEpPath(location.pathname);
+    let curIdx = -1;
+    const items = cards.map((card) => {
+      const a = card.tagName === "A" ? card : card.querySelector("a[href]");
+      let path = "";
+      let href = "";
+      if (a && a.href) {
+        href = a.href;
+        try { path = normEpPath(new URL(a.href, location.origin).pathname); } catch (e) {}
+      }
+      const titleEl = card.querySelector ? card.querySelector(".episode-number-text-bottom") : null;
+      const rawLabel = (titleEl ? titleEl.textContent : (card.textContent || "")).replace(/\b\d+:\d+(?::\d+)?\b/g, "").trim();
+      return {
+        card,
+        a,
+        href,
+        path,
+        num: parseEpisodeNumber(card),
+        label: rawLabel.slice(0, 60),
+      };
+    });
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].path === curPath || (items[i].card.classList && items[i].card.classList.contains("ary-current-ep"))) {
+        curIdx = i;
+        break;
+      }
+    }
+    if (curIdx < 0) return null;
+    const curNum = items[curIdx].num;
+    if (curNum !== null) {
+      const targetNum = curNum + dir;
+      const byNum = items.find((it) => it.num === targetNum && it.a);
+      if (byNum) return byNum;
+    }
+    let firstNum = null, lastNum = null;
+    for (let i = 0; i < items.length; i++) { if (items[i].num !== null) { firstNum = items[i].num; break; } }
+    for (let i = items.length - 1; i >= 0; i--) { if (items[i].num !== null) { lastNum = items[i].num; break; } }
+    const descending = firstNum !== null && lastNum !== null && firstNum > lastNum;
+    const nextIdx = curIdx + (descending ? -dir : dir);
+    if (nextIdx >= 0 && nextIdx < items.length && items[nextIdx].a) {
+      return items[nextIdx];
+    }
+    return null;
+  }
+
+  function openEpisodeItem(item) {
+    if (!item) return false;
+    const prevPath = normEpPath(location.pathname);
+    const targetHref = item.href || (item.a && item.a.href) || "";
+    if (item.a && item.a.isConnected) {
+      try { item.a.click(); } catch (e) {}
+    }
+    if (targetHref) {
+      setTimeout(() => {
+        if (normEpPath(location.pathname) === prevPath) {
+          try { location.assign(targetHref); } catch (e) {}
+        }
+      }, 400);
+    }
+    return true;
+  }
+
+  function navigateEpisode(dir) {
+    const target = findAdjacentEpisodeLink(dir);
+    if (!target || !target.a) {
+      showPlayerHud(dir > 0 ? "No next episode" : "No previous episode");
+      return false;
+    }
+    showPlayerHud(target.label || (dir > 0 ? "Next Episode" : "Previous Episode"));
+    return openEpisodeItem(target);
+  }
+
+  var autoNextTimer = null;
+  var autoNextDismissedPath = "";
+
+  function clearAutoNext() {
+    if (autoNextTimer) {
+      clearInterval(autoNextTimer);
+      autoNextTimer = null;
+    }
+    document.querySelectorAll(".ary-autonext-bar").forEach((el) => el.remove());
+  }
+
+  function scheduleAutoNext() {
+    if (!S.extensionEnabled || !S.autoNextEpisode || !dlOnVideoPage()) return;
+    if (autoNextDismissedPath === location.pathname) return;
+    if (autoNextTimer && document.querySelector(".ary-autonext-bar")) return;
+    clearAutoNext();
+    const next = findAdjacentEpisodeLink(1);
+    if (!next || !next.a) {
+      log("Auto-next: no next episode found.");
+      return;
+    }
+    const host = getPlayerHost();
+    if (!host) return;
+    const totalSec = 5;
+    let remaining = totalSec;
+    const bar = document.createElement("div");
+    bar.className = "ary-autonext-bar";
+    bar.innerHTML =
+      '<div class="ary-autonext-info">' +
+        '<span class="ary-autonext-label">Up next in ' + remaining + "s</span>" +
+        '<span class="ary-autonext-title">' + escHtml(next.label || "Next Episode") + "</span>" +
+      "</div>" +
+      '<button type="button" class="ary-autonext-play">Play Now</button>' +
+      '<button type="button" class="ary-autonext-cancel">Cancel</button>' +
+      '<div class="ary-autonext-prog"><i></i></div>';
+    ["click", "mousedown", "pointerdown"].forEach((evName) => {
+      bar.addEventListener(evName, (ev) => ev.stopPropagation());
+    });
+    bar.querySelector(".ary-autonext-play").addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      clearAutoNext();
+      openEpisodeItem(next);
+    });
+    bar.querySelector(".ary-autonext-cancel").addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      autoNextDismissedPath = location.pathname;
+      clearAutoNext();
+    });
+    host.appendChild(bar);
+    const labelEl = bar.querySelector(".ary-autonext-label");
+    const fillEl = bar.querySelector(".ary-autonext-prog i");
+    if (fillEl) {
+      void fillEl.offsetWidth;
+      fillEl.style.width = (((remaining - 1) / totalSec) * 100) + "%";
+    }
+    autoNextTimer = setInterval(() => {
+      remaining--;
+      if (remaining <= 0) {
+        clearAutoNext();
+        if (S.extensionEnabled && S.autoNextEpisode && dlOnVideoPage()) {
+          const fresh = findAdjacentEpisodeLink(1);
+          openEpisodeItem(fresh || next);
+        }
+        return;
+      }
+      if (labelEl) labelEl.textContent = "Up next in " + remaining + "s";
+      if (fillEl) fillEl.style.width = (((remaining - 1) / totalSec) * 100) + "%";
+    }, 1000);
+  }
+
+  function checkVideoAutoNext(video) {
+    if (!S.extensionEnabled || !S.autoNextEpisode || !dlOnVideoPage()) return;
+    const v = video || document.querySelector("video.main-video, .netflix-player video, .shaka-player-container video, .rmp-video");
+    if (!v || !isMainPlayerVideo(v)) return;
+    const dur = v.duration;
+    const nearEnd = isFinite(dur) && dur > 10 && (dur - v.currentTime) <= 0.8;
+    if (isFinite(dur) && dur > 10 && (dur - v.currentTime) > 5 && autoNextDismissedPath === location.pathname) {
+      autoNextDismissedPath = "";
+    }
+    if ((v.ended || nearEnd) && !autoNextTimer && autoNextDismissedPath !== location.pathname) {
+      scheduleAutoNext();
+    }
+  }
+
+  function applyEpisodeFilter(grid, query) {
+    const q = (query || "").trim().toLowerCase();
+    const cols = grid.querySelectorAll(":scope > .row > .col");
+    let shown = 0;
+    cols.forEach((col) => {
+      const txt = (col.textContent || "").toLowerCase();
+      const match = !q || txt.includes(q);
+      col.classList.toggle("ary-ep-hidden", !match);
+      if (match) shown++;
+    });
+    const countEl = grid.querySelector(".ary-ep-filter-count");
+    if (countEl) countEl.textContent = q ? (shown + "/" + cols.length) : String(cols.length);
+    const clearBtn = grid.querySelector(".ary-ep-filter-clear");
+    if (clearBtn) clearBtn.classList.toggle("show", !!q);
+  }
+
+  function ensureEpisodeFilter() {
+    if (!S.extensionEnabled || !dlOnVideoPage()) return;
+    try {
+      const grid = document.querySelector(".episodes-grid-container");
+      if (!grid) return;
+      const row = grid.querySelector(":scope > .row");
+      const cols = row ? row.querySelectorAll(":scope > .col") : [];
+      const existing = grid.querySelector(".ary-ep-filter");
+      if (cols.length <= 12) {
+        if (existing) {
+          existing.remove();
+          grid.querySelectorAll(".ary-ep-hidden").forEach((el) => el.classList.remove("ary-ep-hidden"));
+        }
+        return;
+      }
+      if (existing) {
+        const input = existing.querySelector(".ary-ep-filter-input");
+        applyEpisodeFilter(grid, input ? input.value : "");
+        return;
+      }
+      const box = document.createElement("div");
+      box.className = "ary-ep-filter";
+      box.innerHTML =
+        '<input type="search" class="ary-ep-filter-input" placeholder="Filter episode #..." aria-label="Filter episodes" />' +
+        '<span class="ary-ep-filter-count">' + cols.length + "</span>" +
+        '<button type="button" class="ary-ep-filter-clear" aria-label="Clear filter">&times;</button>';
+      const input = box.querySelector(".ary-ep-filter-input");
+      const clearBtn = box.querySelector(".ary-ep-filter-clear");
+      input.addEventListener("input", () => applyEpisodeFilter(grid, input.value));
+      input.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") {
+          input.value = "";
+          applyEpisodeFilter(grid, "");
+          input.blur();
+        }
+        ev.stopPropagation();
+      });
+      clearBtn.addEventListener("click", () => {
+        input.value = "";
+        applyEpisodeFilter(grid, "");
+        input.focus();
+      });
+      grid.insertBefore(box, row);
+    } catch (e) {}
+  }
+
+  function fmtTimeShort(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    const pad = (n) => (n < 10 ? "0" + n : String(n));
+    return h > 0 ? h + ":" + pad(m) + ":" + pad(r) : m + ":" + pad(r);
+  }
+
   function installPlayerUX() {
+    const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
     const readPrefs = () => {
       try { return JSON.parse(localStorage.getItem(PLAYER_PREFS_KEY) || "{}"); } catch (e) { return {}; }
     };
@@ -2011,6 +2508,10 @@
       });
       v.addEventListener("play", () => {
         delete v.dataset.aryUserPaused;
+        if (!isFinite(v.duration) || (v.duration - v.currentTime) > 2) clearAutoNext();
+      });
+      v.addEventListener("seeking", () => {
+        if (!isFinite(v.duration) || (v.duration - v.currentTime) > 2) clearAutoNext();
       });
     };
 
@@ -2031,6 +2532,23 @@
         applyPrefsToVideo(e.target);
       }
     }, true);
+    document.addEventListener("ended", (e) => {
+      if (!S.extensionEnabled || !S.autoNextEpisode || !dlOnVideoPage()) return;
+      if (e.target && e.target.tagName === "VIDEO" && isMainPlayerVideo(e.target)) {
+        scheduleAutoNext();
+      }
+    }, true);
+    document.addEventListener("timeupdate", (e) => {
+      if (!S.extensionEnabled || !S.autoNextEpisode || !dlOnVideoPage()) return;
+      if (e.target && e.target.tagName === "VIDEO" && isMainPlayerVideo(e.target)) {
+        checkVideoAutoNext(e.target);
+      }
+    }, true);
+    document.addEventListener("fullscreenchange", () => {
+      const bar = document.querySelector(".ary-autonext-bar");
+      const host = getPlayerHost();
+      if (bar && host && bar.parentElement !== host) host.appendChild(bar);
+    });
 
     document.addEventListener("keydown", (e) => {
       if (!S.extensionEnabled || !S.rememberPlayer || !dlOnVideoPage()) return;
@@ -2042,11 +2560,22 @@
       const key = e.key.toLowerCase();
       if (e.code === "Space" || key === "k") {
         e.preventDefault();
-        if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
-        else v.pause();
+        e.stopPropagation();
+        if (e.code === "Space" && tag === "BUTTON" && typeof e.target.blur === "function") {
+          e.target.blur();
+        }
+        if (v.paused) {
+          const p = v.play();
+          if (p && p.catch) p.catch(() => {});
+          showPlayerHud("Play");
+        } else {
+          v.pause();
+          showPlayerHud("Paused");
+        }
       } else if (key === "m") {
         e.preventDefault();
         v.muted = !v.muted;
+        showPlayerHud(v.muted ? "Muted" : "Volume " + Math.round(v.volume * 100) + "%");
       } else if (key === "f") {
         e.preventDefault();
         const box = v.closest(".netflix-player, .shaka-player-container, .rmp-container, .video-player-container") || v;
@@ -2054,13 +2583,54 @@
         else if (box.requestFullscreen) box.requestFullscreen().catch(() => {});
       } else if (e.key === "ArrowLeft" || key === "j") {
         e.preventDefault();
-        v.currentTime = Math.max(0, v.currentTime - (key === "j" ? 10 : 5));
+        const delta = key === "j" ? 10 : 5;
+        v.currentTime = Math.max(0, v.currentTime - delta);
+        showPlayerHud("-" + delta + "s");
       } else if (e.key === "ArrowRight" || key === "l") {
         e.preventDefault();
-        v.currentTime = Math.min(v.duration || Infinity, v.currentTime + (key === "l" ? 10 : 5));
+        const delta = key === "l" ? 10 : 5;
+        v.currentTime = Math.min(v.duration || Infinity, v.currentTime + delta);
+        showPlayerHud("+" + delta + "s");
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (v.muted) v.muted = false;
+        v.volume = Math.min(1, Math.round((v.volume + 0.05) * 100) / 100);
+        showPlayerHud("Volume " + Math.round(v.volume * 100) + "%");
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        v.volume = Math.max(0, Math.round((v.volume - 0.05) * 100) / 100);
+        showPlayerHud(v.volume === 0 ? "Muted" : "Volume " + Math.round(v.volume * 100) + "%");
+      } else if (e.key === "<" || (e.shiftKey && e.code === "Comma")) {
+        e.preventDefault();
+        const cur = v.playbackRate || 1;
+        let idx = SPEEDS.findIndex((s) => s >= cur - 0.01);
+        if (idx < 0) idx = SPEEDS.length - 1;
+        const next = SPEEDS[Math.max(0, idx - 1)];
+        v.playbackRate = next;
+        showPlayerHud("Speed " + next + "x");
+      } else if (e.key === ">" || (e.shiftKey && e.code === "Period")) {
+        e.preventDefault();
+        const cur = v.playbackRate || 1;
+        let idx = SPEEDS.findIndex((s) => s >= cur - 0.01);
+        if (idx < 0) idx = 3;
+        const next = SPEEDS[Math.min(SPEEDS.length - 1, idx + 1)];
+        v.playbackRate = next;
+        showPlayerHud("Speed " + next + "x");
+      } else if (!e.shiftKey && /^[0-9]$/.test(e.key) && isFinite(v.duration) && v.duration > 0) {
+        e.preventDefault();
+        const pct = parseInt(e.key, 10) * 10;
+        v.currentTime = (pct / 100) * v.duration;
+        showPlayerHud(pct + "% (" + fmtTimeShort(v.currentTime) + ")");
+      } else if (e.shiftKey && key === "n") {
+        e.preventDefault();
+        navigateEpisode(1);
+      } else if (e.shiftKey && key === "p") {
+        e.preventDefault();
+        navigateEpisode(-1);
       } else if (key === "t") {
         e.preventDefault();
         toggleTheaterMode();
+        showPlayerHud(S.theaterMode ? "Theater Mode" : "Default View");
       }
     });
   }
@@ -2076,10 +2646,12 @@
     if (S.cleanEmpty) dedupeStyles();
     if (S.textEpisodes && dlOnVideoPage()) stripEpisodeThumbs();
     if (S.fastThumbnails) boostThumbnails();
+    addCardTooltips();
     syncSideEpisodes();
+    ensureEpisodeFilter();
     ensureTheaterButton();
     ensureDownloadButton();
-    log("Control Center v1.2.1 ready.");
+    log("Control Center v1.3.0 ready.");
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

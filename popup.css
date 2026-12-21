@@ -130,6 +130,21 @@ html, body {
   color: #a3e635;
 }
 
+.tab-dot {
+  display: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a3e635;
+  box-shadow: 0 0 6px rgba(163, 230, 53, 0.7);
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+
+.tab-dot.show {
+  display: inline-block;
+}
+
 .panel {
   padding: 4px 14px 14px;
 }

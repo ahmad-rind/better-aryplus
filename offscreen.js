@@ -105,6 +105,9 @@
     if (/#EXT-X-KEY:[^\n]*METHOD=(?!NONE)/i.test(text)) {
       throw new Error("Encrypted stream — cannot download.");
     }
+    if (!/#EXT-X-ENDLIST\b/i.test(text)) {
+      throw new Error("Live stream — cannot download.");
+    }
     let initUrl = "";
     const map = /#EXT-X-MAP:URI="([^"]+)"/i.exec(text);
     if (map) initUrl = resolveUrl(map[1], baseUrl);

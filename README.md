@@ -25,22 +25,21 @@ A lightweight, open-source Chrome & Edge (Manifest V3) extension that improves t
 ## Features
 
 - **Ad, Tracker & Telemetry Blocking:** Blocks ad networks, tracking scripts, and "Ads Are Blocked" overlays without breaking video playback.
-- **YouTube-Style Watch Page:** Side-by-side **Text-Only Episode List** (with full episode preloading and zero thumbnail fetches), responsive **More Info** & **Related** tabs, and **Theater Mode (`T`)**.
-- **Background MP4 Downloader:** Downloads non-DRM episodes in the background via MV3 Offscreen Documents (survives refreshes and page navigation) with a bottom-left live progress widget and clean episode filenames.
-- **Keyboard Shortcuts & Player Memory:** `Space`/`K` (play/pause), `J`/`L` or `←`/`→` (seek), `M` (mute), `F` (fullscreen), `T` (theater mode), plus remembers your volume and playback speed.
-- **Faster Browsing & Trailer Blocking:** Blocks autoplay trailers/hero videos while keeping banner thumbnails visible, speeds up thumbnails, removes empty clutter/cookie prompts, and updates dynamically across SPA navigation.
+- **YouTube-Style Watch Page:** Side-by-side **Text-Only Episode List** (with full episode preloading, quick episode search filter, and zero thumbnail fetches), responsive **More Info** & **Related** tabs, **Theater Mode (`T`)**, and optional **Auto-Next Episode** countdown.
+- **Background MP4 Downloader:** Downloads non-DRM episodes in the background via MV3 Offscreen Documents (survives refreshes and page navigation) with a bottom-left live progress widget, automatic cleanup, and clean episode filenames.
+- **Keyboard Shortcuts & Player Memory:** `Space`/`K` (play/pause), `J`/`L` or `←`/`→` (seek), `↑`/`↓` (volume), `<`/`>` (speed), `0`–`9` (jump 0%–90%), `Shift+N`/`Shift+P` (next/previous episode), `M` (mute), `F` (fullscreen), `T` (theater mode) with on-screen HUD feedback, plus remembers your volume and playback speed.
+- **Faster Browsing & Trailer Blocking:** Pre-warms homepage/catalog thumbnails directly from API responses before React mounts cards, promotes visible covers instantly without shimmer fade delays, blocks autoplay trailers/hero videos while keeping banner thumbnails bright, lets you hide the top banner, and updates dynamically across SPA navigation.
 - **Clean Control Menu:** Categorized sub-menus, one-click presets (**Balanced** / **Ultra-Fast**), and a master **Enable / Disable** toggle in the header.
 
 ---
 
-## What's New in v1.2.1
+## What's New in v1.3.0
 
-- **In-Progress Episode Card Fix:** In Text-Only Episode List mode, episodes you have already started now display a clean inline progress bar and timestamp instead of a broken play icon overlapping the title.
-- **Updated Ad Slot & Ad Video Blocking:** Added matching for ARY Plus's dynamic React GPT slots (`#player-display-*`), `3rd party ad content` iframes, and `Advertisement` video elements so ads stay hidden and are never auto-resumed.
-- **Expanded Ad Script Stubbing:** Added `sodar2.js`, `2mdn.net` instream client, and Google Funding Choices scripts to the safe script-load stub list to prevent silent ad-script errors.
-- **Smarter Homepage Thumbnail Loading:** Limited eager loading, `fetchpriority="high"`, and image pre-warming to near-viewport thumbnails so all homepage sections don't compete for bandwidth at once.
-- **More Reliable Style Deduplication:** Switched inline `<style>` deduplication from a partial prefix/suffix key to a full-text FNV-1a hash to avoid false collisions.
-- **Release Workflow Fix:** Handled Windows CRLF line endings when extracting release notes from `README.md` in GitHub Actions.
+- **Instant Thumbnail Pre-Warming & Paint:** Pre-warms hero and first-row posters straight from ARY Plus API responses before React renders cards, promotes active `#home-banner-slider` covers & logos on the next animation frame without double-downloading `<picture>` fallbacks, skips off-screen horizontal slides, and removes shimmer/opacity fade delays so thumbnails appear immediately.
+- **Episode Quick-Filter & Auto-Next:** Added a compact episode search box for long series (12+ episodes) and an optional **Auto-Next Episode** 5-second countdown overlay (with Play Now / Cancel).
+- **Expanded Player Shortcuts & HUD:** Added `↑`/`↓` volume, `<`/`>` playback speed, `0`–`9` percentage jump, and `Shift+N`/`Shift+P` next/previous episode navigation with a subtle on-screen HUD badge, plus fixed Spacebar double-toggling on focused buttons.
+- **Homepage UI & Layout Fixes:** Made right-edge carousel fade overlays click-through so rightmost cards are clickable, restored full hero logo brightness and hid dead card unmute buttons when trailers are blocked, added full title tooltips to truncated cards, added a **Hide Top Banner** toggle, and ensured **Continue Watching** & **Live Event** rows stay visible when hiding category rows.
+- **Safer Core & Smarter Downloader:** Disabled duplicate `<style>` tags in place instead of removing React-managed nodes, preserved Google Material Icons when **Fast System Fonts** is enabled, stopped updates from resetting the sidebar preference, blocked live streams from hanging the downloader, auto-closed idle offscreen documents to save RAM, and stopped background popup polling while on the Settings tab.
 
 ---
 

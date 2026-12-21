@@ -12,6 +12,7 @@ const DEFAULTS = {
   fastThumbnails: true,
   hideCategoryRows: false,
   hideTrending: false,
+  hideHeroBanner: false,
   hideFooter: false,
   hideCookieBanner: true,
   disableAnimations: false,
@@ -19,6 +20,7 @@ const DEFAULTS = {
   sideEpisodes: true,
   textEpisodes: true,
   rememberPlayer: true,
+  autoNextEpisode: false,
   keepDownloader: true,
   showDebugLogs: false,
 };

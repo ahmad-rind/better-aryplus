@@ -10,6 +10,7 @@ const DEFAULTS = {
   fastThumbnails: true,
   hideCategoryRows: false,
   hideTrending: false,
+  hideHeroBanner: false,
   hideFooter: false,
   hideCookieBanner: true,
   disableAnimations: false,
@@ -17,6 +18,7 @@ const DEFAULTS = {
   sideEpisodes: true,
   textEpisodes: true,
   rememberPlayer: true,
+  autoNextEpisode: false,
   keepDownloader: true,
   showDebugLogs: false,
 };
@@ -52,6 +54,7 @@ const CATEGORIES = [
       { key: "textEpisodes", name: "Text-Only Episode List" },
       { key: "theaterMode", name: "Theater Mode" },
       { key: "cleanEmpty", name: "Clean Empty Clutter" },
+      { key: "hideHeroBanner", name: "Hide Top Banner" },
       { key: "hideCategoryRows", name: "Hide Category Rows" },
       { key: "hideTrending", name: "Hide Trending Row" },
       { key: "hideFooter", name: "Hide Footer" },
@@ -74,6 +77,7 @@ const CATEGORIES = [
     sub: "Shortcuts & downloader",
     items: [
       { key: "rememberPlayer", name: "Shortcuts & Remember Vol" },
+      { key: "autoNextEpisode", name: "Auto-Next Episode" },
       { key: "keepDownloader", name: "Downloader" },
       { key: "showDebugLogs", name: "Debug Logs" },
     ],
@@ -270,6 +274,31 @@ const DL_MSG = "ary-control-v4";
 let dlTabId = null;
 let dlSeq = 0;
 let lastSavedMsg = "";
+let activeTab = "settings";
+let dlPollTimer = null;
+
+function escHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+function updateDlTabDot(busy) {
+  const dot = document.getElementById("dl-tab-dot");
+  if (dot) dot.classList.toggle("show", !!busy);
+}
+
+function startDlPolling() {
+  if (dlPollTimer) return;
+  dlPoll();
+  dlPollTimer = setInterval(dlPoll, 500);
+}
+
+function stopDlPolling() {
+  if (!dlPollTimer) return;
+  clearInterval(dlPollTimer);
+  dlPollTimer = null;
+}
 
 chrome.storage.local.get("lastDownload", (r) => {
   if (r && r.lastDownload) lastSavedMsg = r.lastDownload;
@@ -312,6 +341,7 @@ function dlRender(state, bgState) {
   const prog = document.getElementById("dl-prog");
   const cancel = document.getElementById("dl-cancel");
   const hasBg = !!(bgState && (bgState.busy || (bgState.progress === 1 && bgState.status === "Saved") || bgState.statusErr));
+  updateDlTabDot(bgState && bgState.busy);
   const idle = (msg) => {
     st.textContent = lastSavedMsg ? msg + "  ·  Last: " + lastSavedMsg : msg;
     st.className = "dl-status";
@@ -356,7 +386,7 @@ function dlRender(state, bgState) {
   cancel.style.display = active.busy ? "" : "none";
   const variants = (state && state.onVideoPage && state.keepDownloader && state.variants) ? state.variants : [];
   list.innerHTML = variants.map((v, i) =>
-    '<div class="dl-row"><span class="q">' + v.label + "</span>" +
+    '<div class="dl-row"><span class="q">' + escHtml(v.label) + "</span>" +
     '<button data-dl="' + i + '"' + (active.busy ? " disabled" : "") + ">Download</button></div>"
   ).join("");
   list.querySelectorAll("[data-dl]").forEach((btn) => {
@@ -384,14 +414,19 @@ document.getElementById("dl-cancel").addEventListener("click", () => {
   chrome.runtime.sendMessage({ source: DL_MSG, type: "dl-bg-cancel" }, () => dlPoll());
 });
 
-dlPoll();
-setInterval(dlPoll, 500);
+// Single background-status check on open so the Downloads tab dot reflects active jobs without polling on Settings.
+chrome.runtime.sendMessage({ source: DL_MSG, type: "dl-bg-state" }, (bgState) => {
+  if (!chrome.runtime.lastError && bgState) updateDlTabDot(bgState.busy);
+});
 
 document.querySelectorAll(".tab").forEach((tab) => {
   tab.addEventListener("click", () => {
+    activeTab = tab.dataset.tab;
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
-    document.getElementById("panel-downloads").style.display = tab.dataset.tab === "downloads" ? "" : "none";
-    document.getElementById("panel-settings").style.display = tab.dataset.tab === "settings" ? "" : "none";
+    document.getElementById("panel-downloads").style.display = activeTab === "downloads" ? "" : "none";
+    document.getElementById("panel-settings").style.display = activeTab === "settings" ? "" : "none";
+    if (activeTab === "downloads") startDlPolling();
+    else stopDlPolling();
   });
 });
 

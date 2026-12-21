@@ -130,12 +130,29 @@ html.ary-hide-trending .popular-row {
   display: none !important;
 }
 
+html.ary-hide-hero #home-banner-slider,
+html.ary-hide-hero #home-banner-slider + .slide-controls,
+html.ary-hide-hero .movie-banner {
+  display: none !important;
+}
+
+/* Fix aryplus.tv right-edge fade overlay intercepting clicks/hover on rightmost cards */
+html.ary-enabled .main-sections .gradient-right {
+  pointer-events: none !important;
+}
+
 html.ary-stop-trailers video.scaleVideo,
 html.ary-stop-trailers video.scaleVideo + button[title="Unmute"],
 html.ary-stop-trailers video.scaleVideo + button[title="Mute"],
 html.ary-stop-trailers .banner-container video:not(.main-video),
-html.ary-stop-trailers .movie-banner video:not(.main-video) {
+html.ary-stop-trailers .movie-banner video:not(.main-video),
+html.ary-stop-trailers .main-card__actions--top {
   display: none !important;
+}
+
+html.ary-stop-trailers #home-banner-slider .sliderLogoDiv img {
+  opacity: 1 !important;
+  max-width: 45% !important;
 }
 
 html.ary-hide-footer footer,
@@ -261,10 +278,15 @@ html.ary-fast-thumbs:not(.ary-on-video) .main-card__image {
 }
 html.ary-fast-thumbs:not(.ary-on-video) .image-with-shimmer,
 html.ary-fast-thumbs:not(.ary-on-video) .image-with-shimmer::before,
-html.ary-fast-thumbs:not(.ary-on-video) .image-with-shimmer::after {
+html.ary-fast-thumbs:not(.ary-on-video) .image-with-shimmer::after,
+html.ary-fast-thumbs:not(.ary-on-video) .image-with-shimmer__placeholder {
   animation: none !important;
 }
+html.ary-fast-thumbs:not(.ary-on-video) .image-with-shimmer__placeholder {
+  display: none !important;
+}
 html.ary-fast-thumbs:not(.ary-on-video) .image-with-shimmer__image {
+  opacity: 1 !important;
   transition: none !important;
 }
 
@@ -983,4 +1005,183 @@ html.ary-text-episodes.ary-on-video .episodes-grid-container .episode-card-new.a
 }
 .ary-dl-toast-act:hover {
   filter: brightness(1.15);
+}
+
+/* Player shortcut HUD feedback badge */
+.ary-player-hud {
+  position: absolute !important;
+  top: 16px !important;
+  left: 50% !important;
+  transform: translateX(-50%) translateY(-4px);
+  z-index: 2147483641 !important;
+  pointer-events: none !important;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(14, 14, 18, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f4f4f5;
+  font-family: Poppins, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2px;
+  opacity: 0;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  white-space: nowrap;
+}
+.ary-player-hud.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Episode quick-filter bar in watch-page episode list */
+.ary-ep-filter {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 5px 9px;
+  background: #141418;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  transition: border-color 0.15s ease;
+}
+.ary-ep-filter:focus-within {
+  border-color: rgba(163, 230, 53, 0.7);
+}
+.ary-ep-filter-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: #f4f4f5;
+  font-family: Poppins, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  padding: 2px 0;
+}
+.ary-ep-filter-input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+.ary-ep-filter-count {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  font-variant-numeric: tabular-nums;
+}
+.ary-ep-filter-clear {
+  flex: 0 0 auto;
+  display: none;
+  background: rgba(255, 255, 255, 0.1);
+  border: 0;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: #e4e4e7;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
+}
+.ary-ep-filter-clear.show {
+  display: inline-block;
+}
+.ary-ep-filter-clear:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.ary-ep-hidden {
+  display: none !important;
+}
+
+/* Auto-Next Episode countdown overlay */
+.ary-autonext-bar {
+  position: absolute !important;
+  right: 16px !important;
+  bottom: 72px !important;
+  z-index: 2147483642 !important;
+  pointer-events: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  max-width: calc(100% - 32px) !important;
+  padding: 10px 12px 13px !important;
+  border-radius: 12px !important;
+  overflow: hidden !important;
+  background: rgba(16, 16, 20, 0.94) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1px solid rgba(163, 230, 53, 0.45) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65) !important;
+  color: #f4f4f5 !important;
+  font-family: Poppins, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
+  font-size: 12px !important;
+}
+.ary-autonext-prog {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.12);
+}
+.ary-autonext-prog i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: #a3e635;
+  transition: width 1s linear;
+}
+.ary-autonext-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ary-autonext-label {
+  font-size: 10.5px;
+  color: #a3e635;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ary-autonext-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f4f4f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+}
+.ary-autonext-play {
+  background: #a3e635;
+  color: #111;
+  border: 0;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ary-autonext-cancel {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
+  padding: 5px 9px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ary-autonext-cancel:hover {
+  background: rgba(255, 255, 255, 0.16);
 }
